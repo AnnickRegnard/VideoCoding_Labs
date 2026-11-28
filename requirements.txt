@@ -1,8 +1,9 @@
-numpy
-scipy
-pillow
-matplotlib
-humanize
-PyWavelets
+# Versions the lab was tested with (Python 3.15.2)
+numpy==2.5.5
+scipy==1.18.1
+pillow==13.0.0
+matplotlib==3.11.2
+humanize==4.17.0
+PyWavelets==1.10.0
 # test dependencies
-pytest
+pytest==9.2.0
