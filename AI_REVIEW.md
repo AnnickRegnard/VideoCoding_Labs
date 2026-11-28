@@ -636,12 +636,13 @@ No failure was attributed to the environment (C).
 | | Before (first run, 6.1) | After |
 |---|---|---|
 | Date | 2026-11-28 | 2026-11-28 |
-| Commit tested | `535eeb72ac79f849eae503778eea36133ac38f03` | `2e48cc373da793838867f6e3e0de1bafb0c53dc1` (after S20, the last code commit) |
+| Commit tested | `535eeb72ac79f849eae503778eea36133ac38f03` | `091c453b98cd82b3d91b5bfa53666a493896aaa5` (after the prompt 6 changes: remaining S21 renames and the removed unused import in the tests) |
 | Command | `python -m pytest -v` (run as `venv\Scripts\python.exe -m pytest -v`) | same |
 | Platform | Windows 11, Python 3.15.2, pytest 9.2.0, FFmpeg 9.0.2 | same |
-| **Result** | **106 collected – 98 passed, 8 failed, 0 skipped** (23.30 s) | **106 collected – 106 passed, 0 failed, 0 skipped** (9.36 s) |
+| **Result** | **106 collected – 98 passed, 8 failed, 0 skipped** (23.30 s) | **106 collected – 106 passed, 0 failed, 0 skipped** (9.37 s) |
+| flake8 | 108 issues in the source files (default settings, at `3038305`) | **0** in the source files and **0** in `tests/` (flake8 7.5.0 with the project's `.flake8`, max-line-length 88) |
 
-Most of the drop in run time comes from F3: its 20 s timeout no longer triggers.
+Most of the drop in run time comes from F3: its 20 s timeout no longer triggers. An intermediate run right after S20 (`2e48cc3`) also gave 106 passed (9.36 s).
 
 | Failure | Test | Before | After | Fixed by |
 |---|---|---|---|---|
@@ -662,7 +663,10 @@ How the "Fixed by" column was established: the affected tests were run right aft
 
 The Q = 0 case passed before and after. Before, it raised `ZeroDivisionError`; it now raises `ValueError`.
 
-Tests were changed in only one commit after they were written: S21 (`acb539f`). That commit renamed `RLE` → `rle_encode` and `RLE_decoder` → `rle_decode` in the calls, and changed one section comment in `tests/test_color_translator.py` that listed those method names. No assertion, expected value or tolerance was changed. You can check this with `git log 535eeb7..HEAD -- tests` and `git show acb539f -- tests`.
+Tests were changed in three commits after they were written. No assertion, expected value or tolerance was changed. You can check this with `git log 535eeb7..HEAD -- tests`.
+- S21 (`acb539f`): `RLE` → `rle_encode` and `RLE_decoder` → `rle_decode` in the calls, plus one section comment listing those names.
+- S21 (`27d413e`, prompt 6): `DCT` → `dct`, `inv_DCT` → `inverse_dct`, `RLE_frequencies` → `rle_frequencies` and `MiniJPEG` → `mini_jpeg` in the calls and the import. Comments and docstrings in the tests that named these methods were updated too: the module docstrings of `test_dct_quantization.py` and `test_minijpeg.py`, their section header comments, and one comment in `test_color_translator.py`.
+- `091c453` (prompt 6): removed the unused `import pytest` from `tests/test_huffman.py`.
 
 No test still fails.
 
@@ -704,7 +708,11 @@ All commits are on branch `ai-review`, starting from `3038305` (the reviewed cod
 | `3070c43` | S16: crop the DWT reconstruction to the original shape for odd sizes | `exercise9.py` |
 | `89380ad` | S28: pin dependency versions and document setup, FFmpeg version and how to run each exercise | `README.md`, `requirements.txt` |
 | `2e48cc3` | S20: format source files with black and fix remaining PEP8 issues | `.flake8`, `exercise2.py`, `exercise3.py`, `exercise4.py`, `exercise5.py`, `exercise6.py`, `exercise7.py`, `exercise8.py`, `exercise9.py`, `first_seminar.py` |
-| *(this commit)* | Add before/after test results (section 6) and commit list (section 7) | `AI_REVIEW.md` |
+| `17a47e0` | Add before/after test results (section 6) and commit list (section 7) | `AI_REVIEW.md` |
+| `9ff25b8` | Record prompt 6 and corrected decisions for S19, S21, S24 | `AI_REVIEW.md` |
+| `27d413e` | S21: remaining snake_case renames | `exercise6.py`, `exercise8.py`, `first_seminar.py`, `tests/test_color_translator.py`, `tests/test_dct_quantization.py`, `tests/test_minijpeg.py` |
+| `091c453` | tests: remove unused import | `tests/test_huffman.py` |
+| *(this commit)* | Update section 6 "after" results and section 7 after prompt 6 | `AI_REVIEW.md` |
 
 ### 7.2 Suggestions and where they were applied
 
@@ -728,12 +736,12 @@ All commits are on branch `ai-review`, starting from `3038305` (the reviewed cod
 | S16 | PARTIALLY ACCEPTED | `3070c43` | `DWT.decode(..., shape=None)` crops to `shape` if given; `exercise9.py` passes `img.shape`. Names unchanged. |
 | S17 | ACCEPTED | `451a6f0` | All FFmpeg calls use argument lists without `shell=True`. |
 | S18 | ACCEPTED | `4401126` | New `require_ffmpeg()` in `first_seminar.py`, called by `resize` and by Ex. 3, 4, 8 and 9. `check=True` on every call, and `ffmpeg_metric` raises instead of returning `None`. |
-| S19 | ACCEPTED | `1a4a603` | Generated files go to `output/`, which is git-ignored. `exercise8.py` FFmpeg call gets `-loglevel error`. See note N2. |
+| S19 | PARTIALLY ACCEPTED | `1a4a603` | Generated files go to `output/`, which is git-ignored. `exercise8.py` FFmpeg call gets `-loglevel error`. See note N2. |
 | S20 | ACCEPTED | `2e48cc3` | black 26.10.1 on `first_seminar.py` and `exercise2.py`–`exercise9.py`. Trailing whitespace removed; long comment/docstring lines re-wrapped with the words unchanged. New `.flake8` (max-line-length 88, as black). flake8 on these files: **108** issues at `3038305` (default settings, 79 columns) → **0** with the project's `.flake8` (88 columns); 39 if checked against the default 79 columns, all of them E501. See note N6. |
-| S21 | PARTIALLY ACCEPTED | `acb539f` | `RLE` → `rle_encode`, `RLE_decoder` → `rle_decode` in `first_seminar.py`, `exercise7.py`, `exercise8.py` and the tests. See note N3. |
+| S21 | ACCEPTED (corrected in prompt 6) | `acb539f`, `27d413e` | `RLE` → `rle_encode` and `RLE_decoder` → `rle_decode` (`acb539f`). `DCT` → `dct`, `inv_DCT` → `inverse_dct`, `RLE_frequencies` → `rle_frequencies` and `MiniJPEG` → `mini_jpeg` (`27d413e`). Every caller and the tests were updated; the class structure was kept. The student's prose in the exercise files (e.g. "our MiniJPEG") is unchanged. |
 | S22 | ACCEPTED | `f1231ec` | `exercise2.py`–`exercise7.py`: explanation moved to a real module docstring, script body under `if __name__ == "__main__":`. |
 | S23 | REJECTED | – | – |
-| S24 | ACCEPTED | `a9f9389` | `exercise6.py` prints `np.clip(np.round(...))` instead of `astype(int)`, and the two f-strings without placeholders are fixed. `exercise7.py` unused `rle_decoder` removed. See note N3. |
+| S24 | ACCEPTED | `a9f9389` | `exercise6.py` prints `np.clip(np.round(...))` instead of `astype(int)`, and the two f-strings without placeholders are fixed. `exercise7.py` unused `rle_decoder` removed. |
 | S25 | ACCEPTED | `3289e2e` | `import scipy.fft`. |
 | S26 | ACCEPTED | `77d663e` | `_scaled_q_table()` helper used by `quantization` and `dequantize`; the useless `np.round` in `dequantize` removed. |
 | S27 | PARTIALLY ACCEPTED | `4f4e7e7` | `IMAGES = Path(__file__).resolve().parent / "images"` in every script. Fixed crop in Ex. 9 kept. |
@@ -745,22 +753,21 @@ All commits are on branch `ai-review`, starting from `3038305` (the reviewed cod
 - `python -m pytest -v`: 106 passed (section 6.4).
 - Every exercise script (`exercise2.py`–`exercise9.py`) was run once after S20 with the non-interactive matplotlib backend, so no windows opened. All finished without errors.
 - `exercise8.py` now runs in about 16 s; with the loop DCT it needed about 5 min.
+- **S9 changed the Exercise 8 results very slightly.** The matrix DCT rounds floating-point values in a different order, so a few coefficients that were exactly on a .5 boundary now round the other way. Before → after: QF 90: 1,640,345 → 1,640,341 RLE pairs; QF 50: 762,641 → 762,644; QF 10: 300,790 → 300,791. All PSNR changes are under 0.001 dB (e.g. QF 90: 39.84560 → 39.84549 dB). The FFmpeg numbers are identical. The "Results" comment in `exercise8.py` was kept as it is (student's decision, prompt 6), so it shows the numbers from before the change.
+- After prompt 6 (`091c453`): `python -m pytest -v` gives 106 passed; flake8 gives 0 issues in the source files and in `tests/`.
 
 ### 7.4 Notes from the AI (facts for the student to check; no decisions taken)
 
-- **N1 – Changed numbers in Ex. 8 and Ex. 9.**
-  - *Ex. 8:* the matrix DCT (S9) rounds floating-point values in a different order than the 4-loop version. A few coefficients that were exactly on a .5 boundary therefore round the other way. New output: QF 90 → 1,640,341 RLE pairs, PSNR 39.8455; QF 50 → 762,644, 33.7991; QF 10 → 300,791, 28.2727. The "Results" comment in `exercise8.py` still shows the old values (1,640,345 / 762,641 / 300,790; PSNR differences < 0.001 dB). The FFmpeg numbers are identical.
+- **N1 – Changed numbers in Ex. 9.** (The Ex. 8 changes are documented in 7.3.)
   - *Ex. 9:* with S15, the JPEG 2000 file is now the same size as the JPEG (159,814 B at `compression_level` 11 vs 156,850 B). At that size it measured **lower** than JPEG: PSNR 29.25 vs 31.98 dB, SSIM 0.856 vs 0.929.
   - The conclusion text in `exercise9.py` ("If JPEG2000 wins…") and the README screenshot `images/image.png` were made with the old, half-size JPEG 2000 file.
   - FFmpeg's `libopenjpeg` encoder defaults to `-irreversible 0`, the reversible 5/3 wavelet; the 9/7 wavelet used for lossy JPEG 2000 is `-irreversible 1`. That setting can affect this comparison. Not changed, because it was not part of any suggestion. TODO (student)
-- **N2 – Part of S19 not applied.** S19 also proposed putting the input file's stem in the `resize` output name. That would change `image_scaled_by_{scale}.jpg`, which two tests check, and prompt 5 forbids changing tests. Only the `output/` folder part was applied.
-- **N3 – Wording of two student reasons, compared with the code.** This is not an edit; the reasons in section 4 are copied word for word.
-  - S21 calls `DCT` and `MiniJPEG` class names. In the code, `DCT` is a method of `DCTQuantization` and `MiniJPEG` is a function in `exercise8.py`; PEP 8 asks for snake_case for both. `RLE_frequencies` and `inv_DCT` were not mentioned and were not renamed.
-  - S24 says the truncation was "in quantization". The `astype(int)` that was changed is in the *printed reconstructed block* in `exercise6.py`. The quantization itself already used `np.round`.
-- **N4 – `exercise8.py` still crops the Y channel to a multiple of 8 before calling `MiniJPEG`.** Since S10, `MiniJPEG` would also work without the crop. It was left so that the results stay comparable with the reported ones. TODO (student)
+- **N2 – Part of S19 not applied.** In line with the corrected decision (PARTIALLY ACCEPTED, prompt 6), the input file name is not added to the `resize` output names; only the `output/` folder part was applied.
+- **N4 – `exercise8.py` still crops the Y channel to a multiple of 8 before calling `mini_jpeg`.** Since S10, the function would also work without the crop. Kept at the student's request (prompt 6), so the results stay comparable with the reported ones.
 - **N5 – An existing FFmpeg warning in Ex. 4.** The nearest-neighbour command prints "does not contain an image sequence pattern … use the -update option". The file is still written correctly. `exercise9.py` avoids this warning with `-update 1`. Not changed, because no review suggestion covered it.
-- **N6 – Tests not reformatted.** S20 was applied to the source files only, because the tests must not be modified. flake8 reports 1 issue in the tests: an unused `import pytest` in `tests/test_huffman.py` (written by the AI).
+- **N6 – Tests not reformatted.** S20 (black) was applied to the source files only, because the tests must not be modified.
 - **N7 – History.** The `.yuv` files and the old outputs are still in earlier commits, so `.git` stays the same size, as decided in S29.
+- **N8 – Tools installed outside the project.** black 26.10.1 and flake8 7.5.0 were installed in a temporary virtual environment in the AI session's scratch folder, not in the project's `venv`. Only `pytest` was installed in the project `venv` (it is in `requirements.txt`).
 
 ## 8. Critical reflection
 
