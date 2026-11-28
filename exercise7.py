@@ -1,8 +1,9 @@
 """
 Test for Exercise 7: 
 a sample sequence is encoded with RLE and decoded back to check we recover 
-the original. Then the value frequencies from the RLE output are used to build 
-a Huffman tree, and the resulting codes are used to encode the sequence into a bitstream.
+the original. Then the (value, count) pairs of the RLE output are used as the
+symbols of a Huffman tree, and the resulting codes are used to encode the RLE
+output into a bitstream.
 
 RLE logic taken from:
 https://www.geeksforgeeks.org/python/run-length-encoding-python/
@@ -24,19 +25,22 @@ if __name__ == "__main__":
 
     print("RLE decoder output: ", zigzagged_recovered)
 
-    # 2. Compute frequencies from RLE
-    values, freq = rle_encoder.RLE_frequencies(rle)
-    print("\nUnique values:", values)
+    # 2. Symbols of the RLE output: each (value, count) pair, and how often
+    #    each pair appears
+    pairs = list(zip(rle[0::2], rle[1::2]))
+    symbols = list(dict.fromkeys(pairs))
+    freq = [pairs.count(s) for s in symbols]
+    print("\nRLE symbols (value, count):", symbols)
     print("Frequencies:", freq)
 
     # 3. Build Huffman tree and codes
-    root = build_huffman_tree(values, freq)
+    root = build_huffman_tree(symbols, freq)
     huffman_codes = generate_huffman_codes(root)
 
     print("\nGenerated Huffman codes:")
-    for val, code in huffman_codes.items():
-        print(f"  Value {val} -> {code}")
+    for sym, code in huffman_codes.items():
+        print(f"  Symbol {sym} -> {code}")
 
-    # 4. Encode original sequence using Huffman codes
-    encoded_bitstream = "".join(huffman_codes[val] for val in zigzagged)
+    # 4. Encode the RLE output using Huffman codes
+    encoded_bitstream = "".join(huffman_codes[sym] for sym in pairs)
     print("\nEncoded bitstream:", encoded_bitstream)
