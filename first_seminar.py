@@ -154,25 +154,24 @@ class DCTQuantization:
         """Inverse DCT using SciPy's orthonormal IDCT, then add back 128."""
         return scipy.fft.idctn(dct, norm='ortho') + 128.0
 
-    def quantization(self, dct, qual_factor):
-        """Quantize DCT coefficients using scaled JPEG Q-table."""
+    @staticmethod
+    def _scaled_q_table(qual_factor):
+        """JPEG Q-table QY scaled for a quality factor (shared by
+        quantization and dequantize)."""
         if qual_factor < 50:
             S = 5000 / qual_factor
         else:
             S = 200 - 2 * qual_factor
 
-        q_scaled = np.clip(np.round(QY * (S / 100)), 1, 255)
-        return np.round(dct / q_scaled)
+        return np.clip(np.round(QY * (S / 100)), 1, 255)
+
+    def quantization(self, dct, qual_factor):
+        """Quantize DCT coefficients using scaled JPEG Q-table."""
+        return np.round(dct / self._scaled_q_table(qual_factor))
 
     def dequantize(self, dct_q, qual_factor):
         """Dequantize (approximate inverse of quantization)."""
-        if qual_factor < 50:
-            S = 5000 / qual_factor
-        else:
-            S = 200 - 2 * qual_factor
-
-        q_scaled = np.clip(np.round(QY * (S / 100)), 1, 255)
-        return np.round(dct_q * q_scaled)
+        return dct_q * self._scaled_q_table(qual_factor)
 
 
 # Huffman coding:
