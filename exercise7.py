@@ -20,7 +20,6 @@ if __name__ == "__main__":
 
     print("RLE output: ", rle)
 
-    rle_decoder = ColorTranslator()
     zigzagged_recovered = rle_encoder.rle_decode(rle)
 
     print("RLE decoder output: ", zigzagged_recovered)

@@ -46,10 +46,10 @@ if __name__ == "__main__":
 
         print("Quantized matrix (DCT_q):")
         print(dct_q.astype(int))
-        print(f"\nZeroed coefficients: ", zeros_count, "/ 64")
-        print(f"MSE after IDCT: ", mse)
+        print("\nZeroed coefficients: ", zeros_count, "/ 64")
+        print("MSE after IDCT: ", mse)
         print("\nReconstructed block:")
-        print(reconstructed.astype(int))
+        print(np.clip(np.round(reconstructed), 0, 255).astype(int))
         print("\n-------------------------")
 
     '''
