@@ -21,8 +21,18 @@ class ColorTranslator:
     def __init__(self, picture=None):
         self.picture = picture
 
+    def _check_three_channels(self):
+        """Raise ValueError unless self.picture is an H x W x 3 image."""
+        if self.picture is None or np.ndim(self.picture) != 3 \
+                or np.shape(self.picture)[2] != 3:
+            shape = None if self.picture is None else np.shape(self.picture)
+            raise ValueError(
+                f"expected an H x W x 3 image, got shape {shape} "
+                f"(load images with Image.open(...).convert('RGB'))")
+
     def rgb_to_yuv(self):
         """Convert RGB to YUV using BT.601 coefficients."""
+        self._check_three_channels()
         R = self.picture[:, :, 0].astype(float)
         G = self.picture[:, :, 1].astype(float)
         B = self.picture[:, :, 2].astype(float)
@@ -37,6 +47,7 @@ class ColorTranslator:
 
     def yuv_to_rgb(self):
         """Convert YUV back to RGB (inverse of rgb_to_yuv)."""
+        self._check_three_channels()
         Y = self.picture[:, :, 0].astype(float)
         U = self.picture[:, :, 1].astype(float)
         V = self.picture[:, :, 2].astype(float)

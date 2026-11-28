@@ -32,7 +32,7 @@ print("size of 4:2:0 is "+ naturalsize(size420))
 print("size of 4:1:1 is "+ naturalsize(size411))
 
 
-img = np.asarray(Image.open(path+"amazonas.jpg"))
+img = np.asarray(Image.open(path+"amazonas.jpg").convert("RGB"))
 
 yuv = ColorTranslator(img).rgb_to_yuv()
 c1 = yuv.copy()

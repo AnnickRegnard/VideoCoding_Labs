@@ -11,7 +11,7 @@ round trip returns exactly the original values or not.
 """
 
 path = 'images/'
-img = np.asarray(Image.open(path+"amazonas.jpg"))
+img = np.asarray(Image.open(path+"amazonas.jpg").convert("RGB"))
 
 c1 = ColorTranslator(img)
 yuv = c1.rgb_to_yuv()
