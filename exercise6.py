@@ -1,6 +1,7 @@
 import numpy as np
 from first_seminar import ColorTranslator
 
+# Standard 8x8 luminance test block (pixel values 0-255)
 block_8x8 = np.array([
     [52, 55, 61, 66, 70, 61, 64, 73],
     [63, 59, 55, 90, 109, 85, 69, 72],
@@ -14,35 +15,31 @@ block_8x8 = np.array([
 
 translator = ColorTranslator()
 
-# Apply DCT
+# 1. Apply forward DCT-II
 dct_block = translator.DCT(block_8x8)
-print("DCT original (redondeada para visualizar):")
+print("DCT original (rounded for display):")
 print(np.round(dct_block, 1))
 
-# Compare with different Quality Factors (high, medium, low)
+# 2. Compare different Quality Factors (high, medium, low)
 for qf in [90, 50, 10]:
     print(f"\n{'='*50}")
     print(f"QUALITY FACTOR = {qf}")
     print(f"{'='*50}")
-    
+
     # Quantize and dequantize
     dct_q = translator.quantization(dct_block, qf)
     dct_deq = translator.dequantize(dct_q, qf)
-    
-    # Reconstruct block with inverse DCT
+
+    # Reconstruct block with Inverse DCT
     reconstructed = translator.inv_DCT(dct_deq)
-    
-    # Count how many coefficients turn 0
+
+    # Count zeroed coefficients (especially high frequencies)
     zeros_count = np.sum(dct_q == 0)
     mse = np.mean((block_8x8 - reconstructed) ** 2)
-    
-    print("Matriz cuantizada (DCT_q):")
-    print(dct_q.astype(int))
-    print(f"\nCoeficientes anulados (ceros): {zeros_count} / 64")
-    print(f"Error cuadrático medio (MSE) tras IDCT: {mse:.2f}")
-    print("\nBloque reconstruido:")
-    print(reconstructed.astype(int))
 
-'''
-Show what happens to the high-frequency coefficients when the quality goes down
-'''
+    print("Quantized matrix (DCT_q):")
+    print(dct_q.astype(int))
+    print(f"\nZeroed coefficients: {zeros_count} / 64")
+    print(f"MSE after IDCT: {mse:.2f}")
+    print("\nReconstructed block:")
+    print(reconstructed.astype(int))

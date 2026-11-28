@@ -53,8 +53,10 @@ plt.show()
 
 
 '''
-Experiment: blur only the chroma (U, V) heavily. Then blur only the luma (Y). 
-Which one do you notice?
+Blurring luma (Y) is immediately noticeable because the human eye is much more sensitive to brightness 
+and fine spatial detail than to color. JPEG and video codecs exploit this by subsampling or compressing 
+chroma (U, V) more aggressively, saving significant bandwidth and storage with minimal perceived quality loss.
+'''
 
 Hint: FFmpeg extractplanes / mergeplanes, or do it in Python
 Explain in 2-3 lines why JPEG and every video codec do this
