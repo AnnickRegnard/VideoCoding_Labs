@@ -166,6 +166,9 @@ class DCTQuantization:
 
     def DCT(self):
         """Forward DCT-II on 8x8 block with JPEG level shift (-128)."""
+        if self.matrix.shape != (8, 8):
+            raise ValueError(
+                f"DCT expects an 8x8 block, got shape {self.matrix.shape}")
         block = self.matrix.astype(float) - 128.0
         # Separable 2-D DCT: transform the columns (C @ block), then the rows
         # (@ C.T). Same result as the 4 nested sums, ~100x faster.

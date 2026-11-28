@@ -11,15 +11,19 @@ def MiniJPEG(image, qual_factor):
     Encode: 8x8 blocks -> DCT -> quantization -> zigzag -> RLE
     Decode: RLE -> inverse zigzag -> dequantization -> inverse DCT
     Returns the decoded image and the compressed size (number of RLE pairs).
+    Images whose size is not a multiple of 8 are padded by repeating the
+    last row/column (as JPEG does) and the result is cropped back.
     '''
     translator = ColorTranslator()
     h, w = image.shape
-    decoded = np.zeros((h, w))
+    pad_h, pad_w = (-h) % 8, (-w) % 8
+    padded = np.pad(image, ((0, pad_h), (0, pad_w)), mode="edge")
+    decoded = np.zeros(padded.shape)
     size = 0
 
-    for i in range(0, h, 8):
-        for j in range(0, w, 8):
-            codec = DCTQuantization(image[i:i+8, j:j+8])
+    for i in range(0, padded.shape[0], 8):
+        for j in range(0, padded.shape[1], 8):
+            codec = DCTQuantization(padded[i:i+8, j:j+8])
 
             # Encode
             dct_q = codec.quantization(codec.DCT(), qual_factor)
@@ -32,6 +36,7 @@ def MiniJPEG(image, qual_factor):
             dct_q_rec = translator.inverse_zigzag(zigzag_rec)
             decoded[i:i+8, j:j+8] = codec.inv_DCT(codec.dequantize(dct_q_rec, qual_factor))
 
+    decoded = decoded[:h, :w]
     return np.clip(np.round(decoded), 0, 255).astype(np.uint8), size
 
 
