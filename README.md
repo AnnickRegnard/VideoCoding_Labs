@@ -35,13 +35,6 @@ the `libopenjpeg` JPEG 2000 encoder needed by Exercise 9) on Windows 11.
 The shared classes are in `first_seminar.py`. Unit tests: `python -m pytest -v`
 (tests that need FFmpeg are skipped if it is not installed).
 
-
-## Exercise 10 – AI code review
-
-The AI code review ([AI_REVIEW.md](https://github.com/AnnickRegnard/VideoCoding_Labs/blob/ai-review/AI_REVIEW.md)), the AI-generated unit tests and the code changes we accepted from the review are on the [`ai-review`](https://github.com/AnnickRegnard/VideoCoding_Labs/tree/ai-review) branch.
-The `main` branch keeps our original code for exercises 1–9.
-
-
 # Screenshots
 
 ## 1. Install FFmpeg
