@@ -146,20 +146,30 @@ class DCTQuantization:
     def __init__(self, matrix=None):
         self.matrix = matrix
 
+    @staticmethod
+    def _dct_matrix(n=8):
+        """Build the orthonormal DCT-II matrix C (n x n) from the formula.
+
+        C[u][x] = a(u) * cos((pi / n) * (x + 0.5) * u),
+        with a(0) = sqrt(1/n) and a(u) = sqrt(2/n) for u > 0.
+
+        Row u of C is the u-th cosine basis vector, so for a block X the 2-D
+        DCT-II is  sum_x sum_y a(u) a(v) X[x][y] cos(..x..u) cos(..y..v)
+        = (C @ X @ C.T)[u][v].
+        """
+        C = np.zeros((n, n))
+        for u in range(n):
+            a = np.sqrt(1 / n) if u == 0 else np.sqrt(2 / n)
+            for x in range(n):
+                C[u][x] = a * np.cos((np.pi / n) * (x + 0.5) * u)
+        return C
+
     def DCT(self):
         """Forward DCT-II on 8x8 block with JPEG level shift (-128)."""
         block = self.matrix.astype(float) - 128.0
-        dct = np.zeros((8, 8))
-        for u in range(8):
-            a = np.sqrt(1/8) if u == 0 else np.sqrt(2/8)
-            for v in range(8):
-                b = np.sqrt(1/8) if v == 0 else np.sqrt(2/8)
-                for x in range(8):
-                    for y in range(8):
-                        dct[u][v] += a * b * block[x][y] * \
-                            np.cos((np.pi / 8) * (x + 0.5) * u) * \
-                            np.cos((np.pi / 8) * (y + 0.5) * v)
-        return dct
+        # Separable 2-D DCT: transform the columns (C @ block), then the rows
+        # (@ C.T). Same result as the 4 nested sums, ~100x faster.
+        return _DCT_MATRIX @ block @ _DCT_MATRIX.T
     
     def inv_DCT(self, dct):
         """Inverse DCT using SciPy's orthonormal IDCT, then add back 128."""
@@ -186,6 +196,10 @@ class DCTQuantization:
     def dequantize(self, dct_q, qual_factor):
         """Dequantize (approximate inverse of quantization)."""
         return dct_q * self._scaled_q_table(qual_factor)
+
+
+# The 8x8 DCT matrix only depends on the block size, so it is built once.
+_DCT_MATRIX = DCTQuantization._dct_matrix(8)
 
 
 # Huffman coding:
