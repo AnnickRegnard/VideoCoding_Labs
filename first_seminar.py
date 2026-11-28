@@ -1,4 +1,5 @@
 import os
+import shutil
 import numpy as np
 import subprocess
 import heapq
@@ -16,6 +17,14 @@ QY = np.array([
             [49, 64, 78, 87, 103, 121, 120, 101],
             [72, 92, 95, 98, 112, 100, 103,  99]
         ])
+
+
+def require_ffmpeg():
+    """Stop with a clear message if FFmpeg is not installed / not on PATH."""
+    if shutil.which("ffmpeg") is None:
+        raise RuntimeError(
+            "FFmpeg was not found on PATH. Install it and make sure the "
+            "'ffmpeg' command works in a terminal.")
 
 
 class ColorTranslator:
@@ -63,6 +72,7 @@ class ColorTranslator:
 
     def resize(self, scale, img_path, exit_path):
         """Downscale image by factor using FFmpeg (bicubic by default)."""
+        require_ffmpeg()
         out = os.path.join(exit_path, f"image_scaled_by_{scale}.jpg")
         # Argument list (no shell): paths with spaces stay one argument
         cmd = ["ffmpeg", "-y", "-i", str(img_path),

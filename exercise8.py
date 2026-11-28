@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from first_seminar import ColorTranslator, DCTQuantization
+from first_seminar import ColorTranslator, DCTQuantization, require_ffmpeg
 from matplotlib import pyplot as plt
 
 # Paths relative to this file, so the script works from any working directory
@@ -58,6 +58,7 @@ def psnr(original, compressed):
 
 
 if __name__ == "__main__":
+    require_ffmpeg()
     # Y channel of the image, cropped to a multiple of 8
     img = np.asarray(Image.open(IMAGES / "amazonas.jpg").convert("RGB"))
     y = ColorTranslator(img).rgb_to_yuv()[:, :, 0]
@@ -75,7 +76,8 @@ if __name__ == "__main__":
     # q = 31 is the hardest compression FFmpeg allows -> hardest b/w version
     for q in [2, 10, 28, 31]:
         out = IMAGES / f"ffmpeg_q{q}.jpg"
-        subprocess.run(["ffmpeg", "-y", "-i", str(y_png), "-q:v", str(q), str(out)])
+        subprocess.run(["ffmpeg", "-y", "-i", str(y_png), "-q:v", str(q), str(out)],
+                       check=True)
         ff = np.asarray(Image.open(out).convert("L"))
         print("FFmpeg q", q, "-> size:", os.path.getsize(out), "bytes, PSNR:", psnr(y, ff))
 

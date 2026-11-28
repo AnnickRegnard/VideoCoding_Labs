@@ -9,13 +9,14 @@ import subprocess
 from pathlib import Path
 from matplotlib import pyplot as plt
 from PIL import Image
-from first_seminar import ColorTranslator
+from first_seminar import ColorTranslator, require_ffmpeg
 
 # Paths relative to this file, so the script works from any working directory
 IMAGES = Path(__file__).resolve().parent / "images"
 
 
 if __name__ == "__main__":
+    require_ffmpeg()
     path = IMAGES
     img_name = "amazonas.jpg"
     img_path = path / img_name

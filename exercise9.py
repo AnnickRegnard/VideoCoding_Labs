@@ -5,6 +5,7 @@ import numpy as np
 import pywt
 from PIL import Image
 from matplotlib import pyplot as plt
+from first_seminar import require_ffmpeg
 
 # Paths relative to this file, so the script works from any working directory
 IMAGES = Path(__file__).resolve().parent / "images"
@@ -29,13 +30,16 @@ def ffmpeg_metric(metric, compressed, original):
     """Run the FFmpeg psnr or ssim filter and return its average value."""
     cmd = ["ffmpeg", "-i", str(compressed), "-i", str(original),
            "-lavfi", metric, "-f", "null", "-"]
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True, check=True)
     key = "average:" if metric == "psnr" else "All:"
     for line in res.stderr.splitlines():
         if "Parsed_" + metric in line:
             return float(line.split(key)[1].split()[0])
+    raise RuntimeError(f"FFmpeg did not report a {metric} value for "
+                       f"{compressed} vs {original}")
 
 if __name__ == "__main__":
+    require_ffmpeg()
     # Grayscale image cropped to even size
     img = np.asarray(Image.open(IMAGES / "amazonas.jpg").convert("L"))
     img = img[:img.shape[0] - img.shape[0] % 2, :img.shape[1] - img.shape[1] % 2]
@@ -74,13 +78,13 @@ if __name__ == "__main__":
     j2k = IMAGES / "battle.jp2"
 
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(original),
-                    "-q:v", "31", "-update", "1", str(jpg)])
+                    "-q:v", "31", "-update", "1", str(jpg)], check=True)
 
     # JPEG2000 compression ratio = raw size / JPEG size, so both files end up similar in size
     ratio = round(img.size / os.path.getsize(jpg))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(original),
                     "-c:v", "libopenjpeg", "-compression_level", str(ratio),
-                    "-update", "1", str(j2k)])
+                    "-update", "1", str(j2k)], check=True)
 
     print("JPEG size:", os.path.getsize(jpg), "bytes")
     print("JPEG2000 size:", os.path.getsize(j2k), "bytes")
