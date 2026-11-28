@@ -1,7 +1,5 @@
 """Tests for first_seminar.Node and the Huffman functions that use it
 (build_huffman_tree, generate_huffman_codes)."""
-import pytest
-
 from first_seminar import Node, build_huffman_tree, generate_huffman_codes
 
 # Classic textbook example (Cormen et al., "Introduction to Algorithms",
