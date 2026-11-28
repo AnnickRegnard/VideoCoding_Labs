@@ -106,11 +106,19 @@ class ColorTranslator:
         return rle
 
     def RLE_decoder(self, rle):
-        """Decode RLE list back to flat array."""
+        """Decode RLE list back to flat array.
+
+        Raises ValueError if the list does not consist of (value, count)
+        pairs, i.e. has an odd length.
+        """
+        if len(rle) % 2 != 0:
+            raise ValueError(
+                f"RLE data must have an even length (value, count pairs), "
+                f"got {len(rle)} items")
         decoded = []
         for i in range(1, len(rle), 2):
             value = rle[i - 1]
-            count = rle[i]
+            count = int(rle[i])
             decoded.extend([value] * count)
         return np.array(decoded)
 
