@@ -209,7 +209,7 @@ def test_inverse_zigzag_terminates_on_wrong_length():
 
 
 # --------------------------------------------------------------------------
-# RLE / RLE_decoder / RLE_frequencies
+# rle_encode / rle_decode / RLE_frequencies
 # --------------------------------------------------------------------------
 
 RLE_CASES = {
@@ -226,21 +226,21 @@ RLE_CASES = {
 @pytest.mark.parametrize("seq", RLE_CASES.values(), ids=RLE_CASES.keys())
 def test_rle_decode_of_encode_is_identity(seq):
     ct = ColorTranslator()
-    decoded = ct.RLE_decoder(ct.RLE(seq))
+    decoded = ct.rle_decode(ct.rle_encode(seq))
     assert list(decoded) == list(seq)
 
 
 def test_rle_known_output():
-    assert ColorTranslator().RLE([1, 1, 1, 6, 6, 4]) == [1, 3, 6, 2, 4, 1]
+    assert ColorTranslator().rle_encode([1, 1, 1, 6, 6, 4]) == [1, 3, 6, 2, 4, 1]
 
 
 def test_rle_all_zeros_is_a_single_pair():
-    assert ColorTranslator().RLE([0] * 64) == [0, 64]
+    assert ColorTranslator().rle_encode([0] * 64) == [0, 64]
 
 
 def test_rle_counts_sum_to_input_length_and_no_adjacent_equal_values():
     seq = np.random.default_rng(4).integers(0, 3, 200).tolist()
-    rle = ColorTranslator().RLE(seq)
+    rle = ColorTranslator().rle_encode(seq)
     values, counts = rle[0::2], rle[1::2]
     assert sum(counts) == len(seq)
     assert all(c >= 1 for c in counts)
@@ -253,12 +253,12 @@ def test_rle_works_on_zigzag_output_of_numpy_block():
     block = np.zeros((8, 8))
     block[0, 0] = -26.0
     z = ct.zigzag(block)
-    assert list(ct.RLE_decoder(ct.RLE(z))) == list(z)
+    assert list(ct.rle_decode(ct.rle_encode(z))) == list(z)
 
 
 def test_rle_frequencies_match_symbol_counts():
     seq = [1, 1, 1, 6, 6, 4, 7, 7, 7, 7, 8, 8, 5, 3, 3, 3, 3, 3, 3, 1]
-    values, freq = ColorTranslator().RLE_frequencies(ColorTranslator().RLE(seq))
+    values, freq = ColorTranslator().RLE_frequencies(ColorTranslator().rle_encode(seq))
     got = dict(zip(values.tolist(), freq.tolist()))
     expected = {v: seq.count(v) for v in set(seq)}
     assert got == expected

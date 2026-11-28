@@ -14,12 +14,12 @@ https://www.geeksforgeeks.org/python/run-length-encoding-python/
 zigzagged = [1, 1, 1, 6, 6, 4, 7, 7, 7, 7, 8, 8, 5, 3, 3, 3, 3, 3, 3]
 
 rle_encoder = ColorTranslator()
-rle = rle_encoder.RLE(zigzagged)
+rle = rle_encoder.rle_encode(zigzagged)
 
 print("RLE output: ", rle)
 
 rle_decoder = ColorTranslator()
-zigzagged_recovered = rle_encoder.RLE_decoder(rle)
+zigzagged_recovered = rle_encoder.rle_decode(rle)
 
 print("RLE decoder output: ", zigzagged_recovered)
 

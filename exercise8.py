@@ -28,11 +28,11 @@ def MiniJPEG(image, qual_factor):
             # Encode
             dct_q = codec.quantization(codec.DCT(), qual_factor)
             zigzagged = translator.zigzag(dct_q)
-            rle = translator.RLE(zigzagged)
+            rle = translator.rle_encode(zigzagged)
             size += len(rle) // 2  # each (value, count) pair
 
             # Decode
-            zigzag_rec = list(translator.RLE_decoder(rle))
+            zigzag_rec = list(translator.rle_decode(rle))
             dct_q_rec = translator.inverse_zigzag(zigzag_rec)
             decoded[i:i+8, j:j+8] = codec.inv_DCT(codec.dequantize(dct_q_rec, qual_factor))
 

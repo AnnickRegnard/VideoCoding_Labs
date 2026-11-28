@@ -99,7 +99,7 @@ class ColorTranslator:
         matrix[order] = values
         return matrix.reshape(8, 8)
 
-    def RLE(self, zigzag):
+    def rle_encode(self, zigzag):
         """Run-length encode a flat list: [val, count, val, count, ...]."""
         # Note: this is a generic RLE of a series of values. Real baseline
         # JPEG codes the AC coefficients differently: as (zero-run, value)
@@ -122,7 +122,7 @@ class ColorTranslator:
         rle.append(count)
         return rle
 
-    def RLE_decoder(self, rle):
+    def rle_decode(self, rle):
         """Decode RLE list back to flat array.
 
         Raises ValueError if the list does not consist of (value, count)
