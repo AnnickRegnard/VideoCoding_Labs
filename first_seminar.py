@@ -22,12 +22,12 @@ class ColorTranslator:
         self.picture = picture
 
     def rgb_to_yuv(self):
-        """Convert RGB to YUV using BT.601 full-range coefficients."""
+        """Convert RGB to YUV using BT.601 coefficients."""
         R = self.picture[:, :, 0].astype(float)
         G = self.picture[:, :, 1].astype(float)
         B = self.picture[:, :, 2].astype(float)
 
-        # BT.601 full-range conversion with offset
+        # BT.601 conversion with offset
         Y = 0.257 * R + 0.504 * G + 0.098 * B + 16
         U = -0.148 * R - 0.291 * G + 0.439 * B + 128
         V = 0.439 * R - 0.368 * G - 0.071 * B + 128
@@ -41,7 +41,7 @@ class ColorTranslator:
         U = self.picture[:, :, 1].astype(float)
         V = self.picture[:, :, 2].astype(float)
 
-        # Inverse BT.601 full-range conversion
+        # Inverse BT.601 conversion
         B = 1.164 * (Y - 16) + 2.018 * (U - 128)
         G = 1.164 * (Y - 16) - 0.813 * (V - 128) - 0.391 * (U - 128)
         R = 1.164 * (Y - 16) + 1.596 * (V - 128)
@@ -55,7 +55,7 @@ class ColorTranslator:
         subprocess.run(cmd, check=True, shell=True)
 
     def zigzag(self, matrix):
-        """Zigzag scan 8x8 matrix -> list of diagonals (low-to-high frequency order)."""
+        """Zigzag scan 8x8 matrix -> list of 64 values (low-to-high frequency order)."""
         rows, columns = matrix.shape
         solution = [[] for _ in range(rows + columns - 1)]
         for i in range(rows):
@@ -65,24 +65,32 @@ class ColorTranslator:
                     solution[s].insert(0, matrix[i][j])  # upward diagonal
                 else:
                     solution[s].append(matrix[i][j])     # downward diagonal
-        return solution
+
+        # Join all the diagonals into one list of 64 values
+        result = []
+        for diagonal in solution:
+            result.extend(diagonal)
+        return result
 
     def inverse_zigzag(self, zigzag):
         """Reconstruct 8x8 matrix from flat zigzag-ordered list."""
-        matrix = np.zeros((8, 8))
-        direction = 1  # 1 = up, 0 = down
+        matrix = np.zeros((8,8))
+        # keep track of what diagonal we are on and in what direction we are going
+        direction = 1 # 0 is going down a diagonal and 1 is up a diagonal
         diagonal_num = 0
-
-        while zigzag:
+        
+        while len(zigzag) != 0: # while the zigzag array is not empty
+            # fill the matrix values of the current diagonal
             for i in range(8):
                 for j in range(8):
-                    if i + j == diagonal_num:
-                        if direction == 0:  # downwards
-                            matrix[i][j] = zigzag.pop(0)
-                        else:  # upwards
-                            matrix[j][i] = zigzag.pop(0)
-            diagonal_num += 1
-            direction = 1 - direction
+                    if i+j == diagonal_num: # if the diagonal corresponds to the one we are currently on
+                        if direction == 0: # downwards
+                            matrix[i][j] = zigzag.pop(0) # fill from the top of the diagonal
+                        elif direction == 1: # upwards
+                            matrix[j][i] = zigzag.pop(0) # start filling from the bottom of the diagonal
+
+            diagonal_num += 1 # move to the next diagonal
+            direction = 1 - direction # change directions
         return matrix
 
     def RLE(self, zigzag):
@@ -109,9 +117,27 @@ class ColorTranslator:
             decoded.extend([value] * count)
         return np.array(decoded)
 
-    def DCT(self, matrix):
+    def RLE_frequencies(self, rle):
+        """Compute symbol frequencies from RLE output for Huffman coding."""
+        counts = {}
+        for i in range(1, len(rle), 2):
+            val = rle[i - 1]
+            cnt = rle[i]
+            counts[val] = counts.get(val, 0) + cnt
+        values = np.array(list(counts.keys()))
+        freq = np.array(list(counts.values()))
+        return values, freq
+
+   
+# Class that encodes and decodes an 8x8 block with the DCT and its inverse:
+# Quantization and dequantization is also added.
+class DCTQuantization:
+    def __init__(self, matrix=None):
+        self.matrix = matrix
+
+    def DCT(self):
         """Forward DCT-II on 8x8 block with JPEG level shift (-128)."""
-        matrix = matrix.astype(float) - 128.0
+        block = self.matrix.astype(float) - 128.0
         dct = np.zeros((8, 8))
         for u in range(8):
             a = np.sqrt(1/8) if u == 0 else np.sqrt(2/8)
@@ -119,14 +145,14 @@ class ColorTranslator:
                 b = np.sqrt(1/8) if v == 0 else np.sqrt(2/8)
                 for x in range(8):
                     for y in range(8):
-                        dct[u][v] += a * b * matrix[x][y] * \
+                        dct[u][v] += a * b * block[x][y] * \
                             np.cos((np.pi / 8) * (x + 0.5) * u) * \
                             np.cos((np.pi / 8) * (y + 0.5) * v)
         return dct
-
-    def inv_DCT(self, matrix):
+    
+    def inv_DCT(self, dct):
         """Inverse DCT using SciPy's orthonormal IDCT, then add back 128."""
-        return scipy.fft.idctn(matrix, norm='ortho') + 128.0
+        return scipy.fft.idctn(dct, norm='ortho') + 128.0
 
     def quantization(self, dct, qual_factor):
         """Quantize DCT coefficients using scaled JPEG Q-table."""
@@ -148,19 +174,9 @@ class ColorTranslator:
         q_scaled = np.clip(np.round(QY * (S / 100)), 1, 255)
         return np.round(dct_q * q_scaled)
 
-    def RLE_frequencies(self, rle):
-        """Compute symbol frequencies from RLE output for Huffman coding."""
-        counts = {}
-        for i in range(1, len(rle), 2):
-            val = rle[i - 1]
-            cnt = rle[i]
-            counts[val] = counts.get(val, 0) + cnt
-        values = np.array(list(counts.keys()))
-        freq = np.array(list(counts.values()))
-        return values, freq
-   
 
-# --- Huffman coding ---
+# Huffman coding:
+# taken from https://www.geeksforgeeks.org/dsa/huffman-coding-in-python/
 class Node:
     """Huffman tree node."""
     def __init__(self, symbol=None, frequency=None):
@@ -171,7 +187,6 @@ class Node:
 
     def __lt__(self, other):
         return self.frequency < other.frequency
-
 
 def build_huffman_tree(chars, freq):
     """Build Huffman tree from symbols and frequencies using min-heap."""
@@ -188,7 +203,6 @@ def build_huffman_tree(chars, freq):
 
     return pq[0]
 
-
 def generate_huffman_codes(node, code="", huffman_codes=None):
     """Traverse Huffman tree to generate prefix-free codes for each symbol."""
     if huffman_codes is None:
@@ -199,4 +213,3 @@ def generate_huffman_codes(node, code="", huffman_codes=None):
         generate_huffman_codes(node.left, code + "0", huffman_codes)
         generate_huffman_codes(node.right, code + "1", huffman_codes)
     return huffman_codes
-    

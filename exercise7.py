@@ -1,8 +1,15 @@
-# References:
-# https://www.geeksforgeeks.org/python/run-length-encoding-python/
-# https://www.geeksforgeeks.org/dsa/huffman-coding-in-python/
-
 from first_seminar import ColorTranslator, build_huffman_tree, generate_huffman_codes
+
+
+'''
+Test for Exercise 7: 
+a sample sequence is encoded with RLE and decoded back to check we recover 
+the original. Then the value frequencies from the RLE output are used to build 
+a Huffman tree, and the resulting codes are used to encode the sequence into a bitstream.
+
+RLE logic taken from:
+https://www.geeksforgeeks.org/python/run-length-encoding-python/
+'''
 
 zigzagged = [1, 1, 1, 6, 6, 4, 7, 7, 7, 7, 8, 8, 5, 3, 3, 3, 3, 3, 3]
 
@@ -32,4 +39,3 @@ for val, code in huffman_codes.items():
 # 4. Encode original sequence using Huffman codes
 encoded_bitstream = "".join(huffman_codes[val] for val in zigzagged)
 print("\nEncoded bitstream:", encoded_bitstream)
-

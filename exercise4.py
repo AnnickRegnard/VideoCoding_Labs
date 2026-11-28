@@ -4,6 +4,13 @@ from matplotlib import pyplot as plt
 from PIL import Image
 from first_seminar import ColorTranslator
 
+"""
+Test for Exercise 4:
+Downscales the amazonas image to 1/8 with ColorTranslator.resize() which uses FFmpeg's default
+scaler (bicubic). Then it does it with nearest-neighbor (-sws_flags) and shows them side by side 
+for comparison.
+"""
+
 path = "images/"
 img_name = "amazonas.jpg"
 img_path = f"{path}{img_name}"
