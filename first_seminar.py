@@ -158,6 +158,9 @@ class DCTQuantization:
     def _scaled_q_table(qual_factor):
         """JPEG Q-table QY scaled for a quality factor (shared by
         quantization and dequantize)."""
+        if not 1 <= qual_factor <= 100:
+            raise ValueError(
+                f"quality factor must be in the range 1-100, got {qual_factor}")
         if qual_factor < 50:
             S = 5000 / qual_factor
         else:
