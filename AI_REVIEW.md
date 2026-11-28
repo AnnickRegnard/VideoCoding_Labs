@@ -417,7 +417,7 @@ Every numeric tolerance has a comment in the code explaining why that value was 
 | | `ColorTranslator.resize` *(FFmpeg)* | Output file exists and its size is input / scale (64×48, scale 4 → 16×12). Works when the folder and file name contain spaces. |
 | | `ColorTranslator.zigzag` | The 0..63 matrix gives exactly the T.81 zigzag order. The output is a permutation of the 64 inputs. |
 | | `ColorTranslator.inverse_zigzag` | The T.81 order maps back to the 0..63 matrix. `inverse_zigzag(zigzag(M)) == M` for 5 random matrices. The input list is not modified. The call returns or raises, instead of hanging, for a 65-element list (run in a subprocess with a 20 s timeout). |
-| | `ColorTranslator.RLE` / `RLE_decoder` | `decode(encode(x)) == x` for: empty, single value, 64 zeros, a block with trailing zeros, no repeats, one long run, negative/float values, and the zigzag output of a numpy block. Known output `[1,1,1,6,6,4] → [1,3,6,2,4,1]`. 64 zeros → `[0, 64]`. Counts sum to the input length, and no two consecutive runs have the same value. |
+| | `ColorTranslator.RLE` / `RLE_decoder` (renamed `rle_encode` / `rle_decode` in S21) | `decode(encode(x)) == x` for: empty, single value, 64 zeros, a block with trailing zeros, no repeats, one long run, negative/float values, and the zigzag output of a numpy block. Known output `[1,1,1,6,6,4] → [1,3,6,2,4,1]`. 64 zeros → `[0, 64]`. Counts sum to the input length, and no two consecutive runs have the same value. |
 | | `ColorTranslator.RLE_frequencies` | Frequencies equal the symbol counts of the original sequence and sum to its length. |
 | `test_dct_quantization.py` | `DCTQuantization.DCT` | A constant block has only a DC term, equal to 8·(c−128), for c ∈ {0, 100, 128, 200, 255}. Each DCT basis image (5 frequencies) gives a single coefficient equal to its amplitude. Energy is preserved (Parseval, i.e. orthonormal). uint8 input does not overflow in the −128 shift. The example block has the published DC of −415.38. |
 | | `DCTQuantization.inv_DCT` | All-zero coefficients → flat 128 block. `IDCT(DCT(B)) ≈ B` for 5 random blocks. |
@@ -603,9 +603,137 @@ No failure was attributed to the environment (C).
 
 **Student's summary:** all failing tests were caused by my code, none by the AI's tests. The AI-generated tests found real edge-case bugs, but I rejected one of the AI's own verdicts (F5b).
 
+
+### 6.4 Before / after: re-run once the accepted suggestions were applied (prompt 5)
+
+| | Before (first run, 6.1) | After |
+|---|---|---|
+| Date | 2026-11-28 | 2026-11-28 |
+| Commit tested | `535eeb72ac79f849eae503778eea36133ac38f03` | `2e48cc373da793838867f6e3e0de1bafb0c53dc1` (after S20, the last code commit) |
+| Command | `python -m pytest -v` (run as `venv\Scripts\python.exe -m pytest -v`) | same |
+| Platform | Windows 11, Python 3.15.2, pytest 9.2.0, FFmpeg 9.0.2 | same |
+| **Result** | **106 collected – 98 passed, 8 failed, 0 skipped** (23.30 s) | **106 collected – 106 passed, 0 failed, 0 skipped** (9.36 s) |
+
+Most of the drop in run time comes from F3: its 20 s timeout no longer triggers.
+
+| Failure | Test | Before | After | Fixed by |
+|---|---|---|---|---|
+| F1 | `test_resize_works_with_spaces_in_path` | FAILED | PASSED | **S17** – FFmpeg called with an argument list (`451a6f0`) |
+| F2 | `test_inverse_zigzag_does_not_modify_its_input` | FAILED | PASSED | **S1** – precomputed index order, no `pop(0)` (`8375dbf`) |
+| F3 | `test_inverse_zigzag_terminates_on_wrong_length` | FAILED | PASSED | **S1** – length check raises `ValueError` (`8375dbf`) |
+| F4 | `test_rle_decode_of_encode_is_identity[empty]` | FAILED | PASSED | **S2** – `RLE([])` returns `[]` (`76729d7`) |
+| F5a | `test_quantization_rejects_quality_outside_1_to_100[-5]` | FAILED | PASSED | **S5** – `ValueError` outside 1–100 (`465a076`) |
+| F5b | `test_quantization_rejects_quality_outside_1_to_100[101]`, `[150]` | FAILED | PASSED | **S5** (`465a076`) |
+| F6 | `test_single_symbol_gets_a_non_empty_code` | FAILED | PASSED | **S11** – single symbol gets code `'0'` (`755f40e`) |
+
+How the "Fixed by" column was established: the affected tests were run right after each of these commits.
+- F1 still failed after S21 (`acb539f`) and passed after S17 (`451a6f0`), where the full suite gave 106 passed.
+- F2/F3 passed right after S1 (`8375dbf`).
+- F4 passed right after S2 (`76729d7`).
+- F5a/F5b passed right after S5 (`465a076`).
+- F6 passed right after S11 (`755f40e`).
+
+The Q = 0 case passed before and after. Before, it raised `ZeroDivisionError`; it now raises `ValueError`.
+
+Tests were changed in only one commit after they were written: S21 (`acb539f`). That commit renamed `RLE` → `rle_encode` and `RLE_decoder` → `rle_decode` in the calls, and changed one section comment in `tests/test_color_translator.py` that listed those method names. No assertion, expected value or tolerance was changed. You can check this with `git log 535eeb7..HEAD -- tests` and `git show acb539f -- tests`.
+
+No test still fails.
+
 ## 7. Changes applied (commit list)
 
-_Pending._
+All commits are on branch `ai-review`, starting from `3038305` (the reviewed code). Each code commit applies one suggestion; its ID starts the message. S20 (formatter) is the last code commit. The suggestions were applied in dependency order, not by ID. For example, S26 (helper) came before S5 (validation in the helper), and S22 (main guards) came before the script changes.
+
+### 7.1 Commits
+
+| Commit | Message | Files |
+|---|---|---|
+| `505f49f` | Add AI_REVIEW.md skeleton with context and first prompt | `AI_REVIEW.md` |
+| `1a5e4aa` | Add AI code review (S1-S29) and pre-filled decision table | `AI_REVIEW.md` |
+| `feff6ac` | Add pytest unit tests for all classes and public methods | `AI_REVIEW.md`, `requirements.txt`, `tests/conftest.py`, `tests/test_color_translator.py`, `tests/test_dct_quantization.py`, `tests/test_dwt.py`, `tests/test_huffman.py`, `tests/test_minijpeg.py` |
+| `535eeb7` | Record prompt 3 verbatim in AI_REVIEW.md | `AI_REVIEW.md` |
+| `3655e47` | Add test run results and per-failure analysis (section 6) and prompt 4 | `AI_REVIEW.md` |
+| `78ba756` | Record student decisions (section 4), verdicts (section 6) and prompt 5 | `AI_REVIEW.md` |
+| `3289e2e` | S25: import scipy.fft explicitly | `first_seminar.py` |
+| `77d663e` | S26: extract quality-factor table scaling into one helper | `first_seminar.py` |
+| `465a076` | S5: raise ValueError for quality factors outside 1-100 | `first_seminar.py` |
+| `8375dbf` | S1: rebuild inverse_zigzag from a precomputed index order with a length check | `first_seminar.py` |
+| `76729d7` | S2: return an empty list from RLE for empty input | `first_seminar.py` |
+| `de50ab8` | S3: validate RLE_decoder input (even length, integer counts) | `first_seminar.py` |
+| `eb82e34` | S4: document that RLE is generic, not JPEG's (zero-run, value) + EOB | `first_seminar.py` |
+| `755f40e` | S11: give a single Huffman symbol the code '0' and reject empty input | `first_seminar.py` |
+| `d05f314` | S9: compute the DCT as C @ X @ C.T with a self-built DCT-II matrix | `first_seminar.py` |
+| `1cdd7fc` | S10: pad MiniJPEG input to a multiple of 8 and check the DCT block shape | `exercise8.py`, `first_seminar.py` |
+| `1a04baf` | S8: convert loaded images to RGB and check for 3 channels in colour methods | `exercise2.py`, `exercise3.py`, `first_seminar.py` |
+| `acb539f` | S21: rename RLE/RLE_decoder to rle_encode/rle_decode in code, callers and tests | `exercise7.py`, `exercise8.py`, `first_seminar.py`, `tests/test_color_translator.py` |
+| `f1231ec` | S22: add __main__ guards and real module docstrings to exercises 2-7 | `exercise2.py`, `exercise3.py`, `exercise4.py`, `exercise5.py`, `exercise6.py`, `exercise7.py` |
+| `99d0494` | S14: Huffman-code the RLE output (value, count pairs) instead of the raw sequence | `exercise7.py` |
+| `a9f9389` | S24: round and clip the printed reconstruction, drop empty f-strings and unused variable | `exercise6.py`, `exercise7.py` |
+| `4f4e7e7` | S27: build image paths from Path(__file__) instead of the working directory | `exercise2.py`, `exercise3.py`, `exercise4.py`, `exercise8.py`, `exercise9.py` |
+| `451a6f0` | S17: call FFmpeg with argument lists instead of shell=True f-strings | `exercise4.py`, `exercise8.py`, `exercise9.py`, `first_seminar.py` |
+| `4401126` | S18: fail loudly when FFmpeg is missing or fails (check=True, require_ffmpeg) | `exercise4.py`, `exercise8.py`, `exercise9.py`, `first_seminar.py` |
+| `1a4a603` | S19: write generated files to a git-ignored output/ folder | `.gitignore`, `exercise4.py`, `exercise8.py`, `exercise9.py` |
+| `a14b2f8` | S29: stop tracking regenerable .yuv files; generate them in exercise3.py | `.gitignore`, `exercise3.py`, `images/amazonas_411.yuv`, `images/amazonas_420.yuv`, `images/amazonas_422.yuv`, `images/amazonas_444.yuv` |
+| `88ef8d3` | S15: search compression_level so the JPEG2000 file matches the JPEG size | `exercise9.py` |
+| `3070c43` | S16: crop the DWT reconstruction to the original shape for odd sizes | `exercise9.py` |
+| `89380ad` | S28: pin dependency versions and document setup, FFmpeg version and how to run each exercise | `README.md`, `requirements.txt` |
+| `2e48cc3` | S20: format source files with black and fix remaining PEP8 issues | `.flake8`, `exercise2.py`, `exercise3.py`, `exercise4.py`, `exercise5.py`, `exercise6.py`, `exercise7.py`, `exercise8.py`, `exercise9.py`, `first_seminar.py` |
+| *(this commit)* | Add before/after test results (section 6) and commit list (section 7) | `AI_REVIEW.md` |
+
+### 7.2 Suggestions and where they were applied
+
+| ID | Decision | Applied in | What was applied |
+|---|---|---|---|
+| S1 | ACCEPTED | `8375dbf` | `inverse_zigzag` fills the matrix through the index order `zigzag(arange(64))`. It checks for exactly 64 values (`ValueError` otherwise) and does not modify its input. |
+| S2 | ACCEPTED | `76729d7` | `RLE([])` (now `rle_encode`) returns `[]`. |
+| S3 | ACCEPTED | `de50ab8` | `RLE_decoder` (now `rle_decode`) raises `ValueError` on odd length and casts counts with `int()`. |
+| S4 | PARTIALLY ACCEPTED | `eb82e34` | Comment only: generic RLE vs JPEG (zero-run, value) + EOB. Implementation unchanged. |
+| S5 | ACCEPTED | `465a076` | `ValueError` for quality factors outside 1–100, inside the S26 helper. |
+| S6 | REJECTED | – | – |
+| S7 | ACCEPTED | **not applied by the AI** | The student's reason says "I rewrite the comment myself". The comment in `exercise2.py` is unchanged. TODO (student) |
+| S8 | ACCEPTED | `1a04baf` | `.convert("RGB")` in `exercise2.py`/`exercise3.py`. `rgb_to_yuv`/`yuv_to_rgb` raise `ValueError` unless the image is H×W×3; RGBA is also rejected. |
+| S9 | ACCEPTED | `d05f314` | `DCT()` = `C @ X @ C.T`, where `C` is built by `_dct_matrix()` from the DCT-II formula, with comments. Measured: about 0.002 ms per block (it was about 1.9 ms). |
+| S10 | ACCEPTED | `1cdd7fc` | `MiniJPEG` pads with edge replication to a multiple of 8 and crops after decoding. `DCT()` raises `ValueError` for blocks that are not 8×8. |
+| S11 | ACCEPTED | `755f40e` | A single symbol gets the code `'0'`. `build_huffman_tree([])` raises `ValueError`. |
+| S12 | REJECTED | – | – |
+| S13 | REJECTED | – | – |
+| S14 | ACCEPTED | `99d0494` | `exercise7.py` Huffman-codes the RLE output. The symbols are the (value, count) pairs, and the docstring sentence describing the method was updated to match. |
+| S15 | ACCEPTED | `88ef8d3` | `exercise9.py` bisects `compression_level` until the JPEG 2000 size is closest to the JPEG size. |
+| S16 | PARTIALLY ACCEPTED | `3070c43` | `DWT.decode(..., shape=None)` crops to `shape` if given; `exercise9.py` passes `img.shape`. Names unchanged. |
+| S17 | ACCEPTED | `451a6f0` | All FFmpeg calls use argument lists without `shell=True`. |
+| S18 | ACCEPTED | `4401126` | New `require_ffmpeg()` in `first_seminar.py`, called by `resize` and by Ex. 3, 4, 8 and 9. `check=True` on every call, and `ffmpeg_metric` raises instead of returning `None`. |
+| S19 | ACCEPTED | `1a4a603` | Generated files go to `output/`, which is git-ignored. `exercise8.py` FFmpeg call gets `-loglevel error`. See note N2. |
+| S20 | ACCEPTED | `2e48cc3` | black 26.10.1 on `first_seminar.py` and `exercise2.py`–`exercise9.py`. Trailing whitespace removed; long comment/docstring lines re-wrapped with the words unchanged. New `.flake8` (max-line-length 88, as black). flake8 on these files: **108** issues at `3038305` (default settings, 79 columns) → **0** with the project's `.flake8` (88 columns); 39 if checked against the default 79 columns, all of them E501. See note N6. |
+| S21 | PARTIALLY ACCEPTED | `acb539f` | `RLE` → `rle_encode`, `RLE_decoder` → `rle_decode` in `first_seminar.py`, `exercise7.py`, `exercise8.py` and the tests. See note N3. |
+| S22 | ACCEPTED | `f1231ec` | `exercise2.py`–`exercise7.py`: explanation moved to a real module docstring, script body under `if __name__ == "__main__":`. |
+| S23 | REJECTED | – | – |
+| S24 | ACCEPTED | `a9f9389` | `exercise6.py` prints `np.clip(np.round(...))` instead of `astype(int)`, and the two f-strings without placeholders are fixed. `exercise7.py` unused `rle_decoder` removed. See note N3. |
+| S25 | ACCEPTED | `3289e2e` | `import scipy.fft`. |
+| S26 | ACCEPTED | `77d663e` | `_scaled_q_table()` helper used by `quantization` and `dequantize`; the useless `np.round` in `dequantize` removed. |
+| S27 | PARTIALLY ACCEPTED | `4f4e7e7` | `IMAGES = Path(__file__).resolve().parent / "images"` in every script. Fixed crop in Ex. 9 kept. |
+| S28 | ACCEPTED | `89380ad` | Versions pinned in `requirements.txt` (incl. `pytest==9.2.0`). README "Setup & run" section with Python 3.15.2, FFmpeg 9.0.2 (full build, libopenjpeg) and a table of how to run each exercise. |
+| S29 | ACCEPTED | `a14b2f8` | The 4 `.yuv` files untracked (`git rm --cached`; still on disk locally). `exercise3.py` now generates them in `output/`; `images/*.yuv` and `.vs/` git-ignored. History not rewritten. |
+
+### 7.3 Checks after the changes
+
+- `python -m pytest -v`: 106 passed (section 6.4).
+- Every exercise script (`exercise2.py`–`exercise9.py`) was run once after S20 with the non-interactive matplotlib backend, so no windows opened. All finished without errors.
+- `exercise8.py` now runs in about 16 s; with the loop DCT it needed about 5 min.
+
+### 7.4 Notes from the AI (facts for the student to check; no decisions taken)
+
+- **N1 – Changed numbers in Ex. 8 and Ex. 9.**
+  - *Ex. 8:* the matrix DCT (S9) rounds floating-point values in a different order than the 4-loop version. A few coefficients that were exactly on a .5 boundary therefore round the other way. New output: QF 90 → 1,640,341 RLE pairs, PSNR 39.8455; QF 50 → 762,644, 33.7991; QF 10 → 300,791, 28.2727. The "Results" comment in `exercise8.py` still shows the old values (1,640,345 / 762,641 / 300,790; PSNR differences < 0.001 dB). The FFmpeg numbers are identical.
+  - *Ex. 9:* with S15, the JPEG 2000 file is now the same size as the JPEG (159,814 B at `compression_level` 11 vs 156,850 B). At that size it measured **lower** than JPEG: PSNR 29.25 vs 31.98 dB, SSIM 0.856 vs 0.929.
+  - The conclusion text in `exercise9.py` ("If JPEG2000 wins…") and the README screenshot `images/image.png` were made with the old, half-size JPEG 2000 file.
+  - FFmpeg's `libopenjpeg` encoder defaults to `-irreversible 0`, the reversible 5/3 wavelet; the 9/7 wavelet used for lossy JPEG 2000 is `-irreversible 1`. That setting can affect this comparison. Not changed, because it was not part of any suggestion. TODO (student)
+- **N2 – Part of S19 not applied.** S19 also proposed putting the input file's stem in the `resize` output name. That would change `image_scaled_by_{scale}.jpg`, which two tests check, and prompt 5 forbids changing tests. Only the `output/` folder part was applied.
+- **N3 – Wording of two student reasons, compared with the code.** This is not an edit; the reasons in section 4 are copied word for word.
+  - S21 calls `DCT` and `MiniJPEG` class names. In the code, `DCT` is a method of `DCTQuantization` and `MiniJPEG` is a function in `exercise8.py`; PEP 8 asks for snake_case for both. `RLE_frequencies` and `inv_DCT` were not mentioned and were not renamed.
+  - S24 says the truncation was "in quantization". The `astype(int)` that was changed is in the *printed reconstructed block* in `exercise6.py`. The quantization itself already used `np.round`.
+- **N4 – `exercise8.py` still crops the Y channel to a multiple of 8 before calling `MiniJPEG`.** Since S10, `MiniJPEG` would also work without the crop. It was left so that the results stay comparable with the reported ones. TODO (student)
+- **N5 – An existing FFmpeg warning in Ex. 4.** The nearest-neighbour command prints "does not contain an image sequence pattern … use the -update option". The file is still written correctly. `exercise9.py` avoids this warning with `-update 1`. Not changed, because no review suggestion covered it.
+- **N6 – Tests not reformatted.** S20 was applied to the source files only, because the tests must not be modified. flake8 reports 1 issue in the tests: an unused `import pytest` in `tests/test_huffman.py` (written by the AI).
+- **N7 – History.** The `.yuv` files and the old outputs are still in earlier commits, so `.git` stays the same size, as decided in S29.
 
 ## 8. Critical reflection
 
