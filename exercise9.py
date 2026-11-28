@@ -23,8 +23,13 @@ class DWT:
         LL, (LH, HL, HH) = pywt.dwt2(image.astype(float), self.wavelet)
         return LL, LH, HL, HH
 
-    def decode(self, LL, LH, HL, HH):
+    def decode(self, LL, LH, HL, HH, shape=None):
+        """Inverse DWT. For odd image sizes the inverse transform is one
+        row/column larger than the original; pass the original `shape`
+        (rows, columns) to crop the result back to it."""
         image = pywt.idwt2((LL, (LH, HL, HH)), self.wavelet)
+        if shape is not None:
+            image = image[:shape[0], :shape[1]]
         return np.clip(np.round(image), 0, 255).astype(np.uint8)
 
 
@@ -69,7 +74,7 @@ if __name__ == "__main__":
         ax.axis("off")
     plt.show()
 
-    decoded = dwt.decode(LL, LH, HL, HH)
+    decoded = dwt.decode(LL, LH, HL, HH, shape=img.shape)
     print("DWT decoded image equal to original:", np.array_equal(img, decoded))
 
 
