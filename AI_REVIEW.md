@@ -38,14 +38,270 @@ Now:
 3. Fill in section 1 with the current commit hash (git rev-parse HEAD) and today's date, then commit.
 ```
 
+### Prompt 2
+
+```text
+Do a thorough code review of the whole repository. Do NOT change any code. Check in particular:
+- Correctness against the theory: BT.601 RGB<->YUV coefficients, offsets, rounding and clipping to [0,255]; zigzag order and its inverse; DCT-II/IDCT normalisation (orthonormal?) and level shift (-128); quantization with the standard JPEG luminance table and how the quality factor (1-100) scales it, including edge cases Q=1 and Q=100; RLE edge cases (empty input, all zeros, trailing zeros, a single value); DWT perfect reconstruction; PSNR computation (data type, MAX=255, identical images).
+- FFmpeg calls via subprocess: argument lists vs shell=True, error handling (check=True / return codes), paths with spaces, overwriting files (-y), what happens if FFmpeg is not installed.
+- Readability: comments, docstrings, naming, PEP8 (run flake8 or pycodestyle if available and report the counts).
+- Structure and reproducibility: duplicated code, hardcoded paths, a missing requirements.txt, large binary files in the repo.
+
+Write the output into section 3 of AI_REVIEW.md as a numbered list of suggestions (S1, S2, ...). For each one give: file and line, severity (bug / risk / style), what you found, why it matters, and the change you propose. Pre-fill the section 4 table with the IDs and suggestions, and put "TODO (student)" in the Accepted/Rejected and Why columns. Commit.
+```
+
 ## 3. Code review (AI output)
 
-_Pending._
+> Everything in this section was written by the AI. It describes the code at commit `3038305`. No repository file was changed during the review.
+
+### 3.0 How the review was done
+
+- I read every tracked file (`first_seminar.py`, `exercise2.py`–`exercise9.py`, `README.md`, `requirements.txt`, `.gitignore`, `images/`).
+- I tested the claims below by running throwaway scripts that call the lab code directly. The scripts ran with the project's `venv` (Python 3.15.2, numpy 2.5.5, scipy 1.18.1, Pillow 13.0.0, PyWavelets 1.10.0, matplotlib 3.11.2, humanize 4.17.0) and FFmpeg 9.0.2. They were kept outside the repo, in the AI session's temporary folder, and are not committed. Where a finding says "verified", it was run; otherwise it comes from reading the code.
+- flake8 and pycodestyle were not installed in the project venv. I installed them in a separate temporary venv (flake8 7.5.0 / pycodestyle 2.15.0), so the project environment was not touched.
+- Severity: **bug** = wrong result or crash on a realistic input; **risk** = works now but is fragile, misleading or not reproducible; **style** = readability or PEP 8.
+
+### 3.1 What was checked and found correct
+
+These were verified and need no change. They are listed so the suggestions below are not read as "everything is wrong":
+
+- **BT.601 forward coefficients and offsets** (`first_seminar.py` L31–33) are the standard studio-range ("video range") matrix. White maps to (235, 128, 128) and black to (16, 128, 128), as expected.
+- **Zigzag order** (`zigzag`, L57–73): on the 1..64 matrix it gives exactly the JPEG order hard-coded in `exercise5.py` L27. **`inverse_zigzag`** rebuilds the 8×8 matrix exactly from a 64-element list.
+- **DCT-II** (`DCT`, L138–151) is orthonormal (α(0)=√(1/8), α(k)=√(2/8)) with the −128 level shift. Its output equals `scipy.fft.dctn(block − 128, norm='ortho')` to floating-point precision. `inv_DCT(DCT(x))` gives back `x`, and a flat block of 128 has DC = 0.
+- **QY** (L8–17) is the standard JPEG luminance table (ITU-T T.81, Annex K). The quality-factor formula (S = 5000/Q for Q<50, 200−2Q otherwise, clipped to [1, 255]) gives Q=1 → all entries 255 and Q=100 → all entries 1. That is the expected behaviour at both ends. At Q=100, quantization is not lossless: rounding still leaves a maximum coefficient error of about 0.48.
+- **RLE edge cases** that already work: a single value `[5]` → `[5, 1]`; all zeros (64×0) → `[0, 64]`; trailing zeros `[3,1,0,0,0,0]` → `[3,1,1,1,0,4]`.
+- **DWT perfect reconstruction** (`exercise9.py` `DWT`): exact for Haar and for db4 on even-sized images. With odd sizes the output grows by one row/column, but the overlapping part is exact. The script crops to even size first, so the real run is exact.
+- **PSNR** (`exercise8.py` L46–48) converts to float before subtracting, so there is no uint8 wrap-around, and it uses MAX = 255.
+- **Exercise 6 numbers** are reproducible: 35 / 44 / 57 zeros and MSE 6.35 / 35.77 / 175.36, matching the comment in `exercise6.py` L53–58.
+- `generate_huffman_codes` uses `huffman_codes=None` and not a mutable `{}` default, so there is no shared-default bug.
+
+### 3.2 Suggestions
+
+#### Correctness against the theory
+
+**S1 – `first_seminar.py` L75–94 (`inverse_zigzag`) – bug**
+- *Found:* `inverse_zigzag` has three problems, all verified:
+  - With more than 64 values it never stops: once diagonal 14 is passed, no cell matches, but the list is never emptied. A 65-element list was still running after 2 s.
+  - It calls `.pop(0)`, so a numpy array as input raises `AttributeError`.
+  - It empties the caller's list as a side effect. In `exercise5.py`, `zigzagged` is empty after the call.
+  - With fewer than 64 values it silently fills the rest with zeros.
+- *Why it matters:* A hang is the worst kind of failure in a pipeline. The side effect is surprising. It works in `exercise8.py` only because L31 passes a fresh `list(...)` each time.
+- *Proposed change:* Build the index order once, e.g. `order = zigzag(np.arange(64).reshape(8, 8))`, and fill `matrix.flat[order] = values`. Check `len(values) == 64` and raise `ValueError` if not. Do not change the input.
+
+**S2 – `first_seminar.py` L96–109 (`RLE`) – bug**
+- *Found:* `RLE([])` raises `IndexError: list index out of range` at L107 (`zigzag[-1]`). Verified.
+- *Why it matters:* The prompt lists empty input as an edge case. An encoder should return an empty encoding, not crash.
+- *Proposed change:* Add `if len(zigzag) == 0: return []` at the start.
+
+**S3 – `first_seminar.py` L111–118 (`RLE_decoder`) – risk**
+- *Found:* (a) An odd-length input such as `[1, 2, 3]` silently drops the last element and returns `[1, 1]`. (b) Counts that are floats (`2.0`, or `np.float64` after a round trip through a numpy array) raise `TypeError: can't multiply sequence by non-int`. (c) Empty input returns a float64 array, whatever the value type. All verified.
+- *Why it matters:* Corrupted or reshaped RLE data is not detected and can make the decoder crash.
+- *Proposed change:* Raise `ValueError` when `len(rle) % 2 != 0`, and use `int(count)`.
+
+**S4 – `first_seminar.py` L96–109 (`RLE`) – risk (theory)**
+- *Found:* The RLE stores a `(value, count)` pair for every run, including runs of length 1. Real baseline JPEG codes AC coefficients as `(zero-run, value)` symbols and ends with an End-Of-Block (EOB) marker once the rest of the block is zero. The DC coefficient is coded separately as a difference from the previous block.
+- *Why it matters:* Blocks with many non-repeated values get bigger, not smaller. This is the main reason for the size gap the student reports in `exercise8.py` L84–88. The student already notes this in that comment.
+- *Proposed change:* Optionally add a JPEG-style `(run_of_zeros, value)` + EOB variant, or state clearly in the docstring that this is a generic RLE and not JPEG's.
+
+**S5 – `first_seminar.py` L157–175 (`quantization`, `dequantize`) – bug**
+- *Found:* The quality factor is not validated. `Q = 0` raises `ZeroDivisionError`. Negative Q gives a negative table that is clipped to 1, so it silently behaves like Q=100. Q > 100 also silently behaves like Q=100. Verified.
+- *Why it matters:* An invalid quality setting should fail loudly, not produce near-lossless output.
+- *Proposed change:* Add `if not 1 <= qual_factor <= 100: raise ValueError(...)`.
+
+**S6 – `first_seminar.py` L159–164 – risk (theory)**
+- *Found:* The scaling uses float division (`5000 / Q`) and `np.round`, which rounds halves to the nearest even number. The IJG libjpeg reference uses integer arithmetic: `S = 5000 // Q` and `(QY*S + 50) // 100`. For 41 of the 100 quality values (e.g. Q = 4, 8, 9, 11–48, 65, 75, 85), the tables differ. Up to 38 of the 64 entries change, by at most 2. Verified by comparing both formulas for Q = 1..100. Q = 1, 10, 50, 90 and 100 are identical.
+- *Why it matters:* "Quality 75" in this code does not give exactly the libjpeg/FFmpeg quality-75 table. This matters only if the results are compared with libjpeg at the same Q. The effect is small.
+- *Proposed change:* If matching libjpeg is the goal, use the integer formula. Otherwise, document that it is the textbook float version.
+
+**S7 – `first_seminar.py` L20–34, L38–50; `exercise2.py` L55–58 – style (comment accuracy)**
+- *Found:* The coefficients are correct (see 3.1). The `exercise2.py` comment gives three reasons the round trip is not exact, but the experiment points mainly to one of them:
+  - Doing the round trip in float, without the uint8 step, gives a maximum error of 0.21, which rounds back to the exact original.
+  - With the uint8 YUV step (as in the code), the maximum error is 2 and the mean 0.40 per channel on random images. Verified.
+  - So most of the loss comes from storing YUV as uint8 in the studio range. 256 RGB levels per channel are squeezed into 220 Y levels (16–235), so different RGB values must collapse onto the same YUV value. Exactness is impossible by counting, not just by precision.
+  - The inverse factor 2.018 is used in some references and 2.017 in others. This is a minor point.
+- *Why it matters:* The current comment's ranking of causes is slightly misleading.
+- *Proposed change:* Mention the studio-range compression and the uint8 step as the main cause.
+
+**S8 – `first_seminar.py` L24–28, L40–42; `exercise2.py` L14; `exercise3.py` L35 – risk**
+- *Found:* `rgb_to_yuv`/`yuv_to_rgb` assume an H×W×3 array. A grayscale image raises `IndexError`. An RGBA image's alpha channel is silently dropped. `exercise2.py` and `exercise3.py` call `Image.open(...)` without `.convert("RGB")`, while `exercise8.py` L53 does convert. `ColorTranslator()` with no picture fails with a `TypeError` on `None`.
+- *Why it matters:* The scripts only work because `amazonas.jpg` happens to be RGB.
+- *Proposed change:* Add `.convert("RGB")` in the scripts and a shape check (`picture.ndim == 3 and picture.shape[2] >= 3`) in the methods.
+
+**S9 – `first_seminar.py` L138–151 (`DCT`) – risk (performance)**
+- *Found:* The 4-nested-loop DCT takes about 1.9 ms per 8×8 block, against about 0.014 ms for `scipy.fft.dctn` (about 130× slower). For the 1504×2336 Y channel in `exercise8.py` that is 54,896 blocks, so roughly 100 s of DCT per quality factor, and about 5 minutes for the three QFs. Measured.
+- *Why it matters:* The main experiment is slow to run again. Also, the forward transform is hand-written while the inverse (`inv_DCT`, L155) uses SciPy, which is inconsistent.
+- *Proposed change:* Use a vectorised matrix form, `C @ X @ C.T` with a precomputed 8×8 DCT matrix `C`. It is still "your own DCT" and as fast as SciPy. Alternatively, call `scipy.fft.dctn(..., norm='ortho')` and keep the loop version as a reference. Whether a hand-written DCT is required by the assignment is for the student to decide.
+
+**S10 – `first_seminar.py` L140–147; `exercise8.py` L16–22 – risk**
+- *Found:* `DCT()` assumes an exact 8×8 block. `MiniJPEG` slices `image[i:i+8, j:j+8]`, which is smaller at the right and bottom edges when the size is not a multiple of 8. `MiniJPEG` on a 12×12 image raises `IndexError`. Verified. `exercise8.py` avoids this by cropping (L55).
+- *Why it matters:* The function is not reusable on arbitrary images, and cropping throws away edge pixels.
+- *Proposed change:* In `MiniJPEG`, pad to a multiple of 8 (e.g. `np.pad(..., mode='edge')`) and crop after decoding. Assert the block shape in `DCT`.
+
+**S11 – `first_seminar.py` L191–215 (Huffman) – bug**
+- *Found:* With only one distinct symbol, the root is a leaf and its code is `''`. Verified: `{7: ''}`. The encoded bitstream is then empty and cannot be decoded, which happens for a uniform block. Empty input raises `IndexError` at L204.
+- *Why it matters:* A uniform 8×8 block is a realistic input after quantization.
+- *Proposed change:* If `len(pq) == 1`, return the code `{symbol: '0'}`. Raise `ValueError` on empty input.
+
+**S12 – `exercise8.py` L46–48 (`psnr`) – risk**
+- *Found:* For identical images, `mse = 0`, and the function returns `inf` with `RuntimeWarning: divide by zero encountered in scalar divide`. Verified.
+- *Why it matters:* `inf` is the right mathematical value, but it currently happens by accident, with a warning.
+- *Proposed change:* Add `if mse == 0: return float('inf')`.
+
+**S13 – `exercise8.py` L28, L84–88 – risk (methodology)**
+- *Found:* MiniJPEG size is counted in RLE pairs, while FFmpeg size is in bytes. The comment assumes "around 2 bytes per pair". In the code, each pair is a float64 value plus a Python int, and no bit-level coding is done.
+- *Why it matters:* The size comparison in the conclusions depends on this assumed conversion.
+- *Proposed change:* Measure actual bits by Huffman-coding the RLE symbols with the existing `build_huffman_tree`/`generate_huffman_codes`, and compare bits with bits. Or state clearly that the pair-to-byte figure is an estimate.
+
+**S14 – `exercise7.py` L27–40 – risk (theory)**
+- *Found:* `RLE_frequencies` adds up the counts, so the frequencies equal the raw symbol frequencies of `zigzagged`. L40 then Huffman-codes the original `zigzagged`, not the RLE output, so the RLE step does not change the bitstream. In JPEG, the run-length symbols are what get Huffman-coded.
+- *Why it matters:* The demo does not show RLE and Huffman working together, even though the docstring suggests it does.
+- *Proposed change:* Build the Huffman table over the RLE symbols (values and counts, or `(value, count)` pairs) and encode the RLE list.
+
+**S15 – `exercise9.py` L73–79 – bug (methodology)**
+- *Found:* The comparison assumes `-compression_level ratio` gives a JPEG2000 file about the same size as the JPEG. With FFmpeg 9.0.2 on the actual image, ratio = 22, JPEG = 156,850 B and JPEG2000 = 79,959 B, so the JP2 is about half the size. Verified by running the same two FFmpeg commands on a temporary copy. `-compression_level 44` gave 39,950 B. FFmpeg's libopenjpeg wrapper seems to treat the value as about twice the actual compression ratio.
+- *Why it matters:* The "battle at the same file size" is not at the same file size. JPEG2000 gets about half the bits.
+- *Proposed change:* Search for the level whose JP2 size is within a few percent of the JPEG size (a loop or bisection over `compression_level`), or set the level to about `ratio / 2`, and print both sizes. Whether this changes the written conclusion is for the student to judge.
+
+**S16 – `exercise9.py` L9–21 (`DWT`) – style**
+- *Found:* `encode` only does the transform, with no quantization or thresholding, so nothing is compressed. `decode` returns a larger array for odd input sizes (63×65 → 64×66). Verified.
+- *Why it matters:* The names suggest a codec. The shape change is a trap if the class is reused.
+- *Proposed change:* Rename or document it as "transform / inverse transform", and crop the output to the original shape, passing it in or storing it.
+
+#### FFmpeg calls via `subprocess`
+
+**S17 – `first_seminar.py` L54; `exercise4.py` L28–32; `exercise8.py` L68; `exercise9.py` L26, L71, L75–76 – risk**
+- *Found:* Every call builds one string with an f-string and runs it with `shell=True`. The input path is not quoted in `resize` (L54), `exercise8.py` L68 or `exercise9.py`. `resize` on an input file in a folder with a space in its name fails with `CalledProcessError`. Verified.
+- *Why it matters:* Paths with spaces, typical on Windows ("Documents\My Labs"), break the scripts. A crafted file name could also inject shell commands.
+- *Proposed change:* Pass an argument list without a shell, e.g. `subprocess.run(["ffmpeg", "-y", "-i", str(img_path), "-vf", f"scale=iw/{scale}:ih/{scale}", str(out)], check=True)`.
+
+**S18 – `exercise8.py` L68; `exercise9.py` L27–31, L71, L75 – bug**
+- *Found:* These calls lack `check=True`, and their return codes are ignored. `resize` and `exercise4.py` do use `check=True`. If FFmpeg is missing, Windows' shell prints "'ffmpeg' is not recognized…" and returns code 1 (verified), and the script continues:
+  - `exercise8.py` then crashes later in `Image.open` with an unrelated-looking `FileNotFoundError`.
+  - In `exercise9.py`, `ffmpeg_metric` finds no `Parsed_` line, falls off the end of the function and returns `None`, so `PSNR: None` is printed with no error.
+  - With `check=True` (`resize`), the error is a `CalledProcessError` without a clear "FFmpeg not installed" message.
+- *Why it matters:* Failures are silent or misleading.
+- *Proposed change:* Check once at start-up with `if shutil.which("ffmpeg") is None: sys.exit("FFmpeg not found on PATH")`. Add `check=True` everywhere. In `ffmpeg_metric`, raise an error when the metric line is not found.
+
+**S19 – `first_seminar.py` L54; `exercise4.py`; `exercise8.py`; `exercise9.py` – risk**
+- *Found:* All writing calls use `-y`, so outputs are overwritten silently. That is fine for repeatable experiments. But every output is written into `images/`, next to the committed source assets, and none of these files are in `.gitignore`:
+  - `exercise4.py`: `image_scaled_by_8*.jpg`
+  - `exercise8.py`: `amazonas_y.png`, `minijpeg_qf*.png`, `ffmpeg_q*.jpg`
+  - `exercise9.py`: `amazonas_gray.png`, `battle.jpg/.jp2`
+  
+  `resize` also always uses the name `image_scaled_by_{scale}.jpg`, whatever the input file. `exercise8.py` L68 does not pass `-loglevel error`, so its output is noisy.
+- *Why it matters:* Generated files can easily end up committed by accident, and running `resize` on two different images overwrites the first result.
+- *Proposed change:* Write outputs to a separate `output/` folder listed in `.gitignore`. Include the input file's stem in the `resize` output name.
+
+#### Readability
+
+**S20 – all `.py` files – style (PEP 8)**
+- *Found:* `flake8` (default settings, max line length 79) reports **108** issues. `pycodestyle` alone reports 106; the 2 extra are pyflakes F541.
+
+  | Code | Count | Meaning |
+  |---|---|---|
+  | E501 | 44 | line too long |
+  | W291 | 27 | trailing whitespace |
+  | E261 | 9 | fewer than 2 spaces before inline comment |
+  | W292 | 8 | no newline at end of file |
+  | E225 | 4 | missing whitespace around operator |
+  | E303 | 4 | too many blank lines |
+  | E302 | 3 | expected 2 blank lines |
+  | W293 | 3 | whitespace on blank line |
+  | F541 | 2 | f-string without placeholders (`exercise6.py` L47–48) |
+  | E128, E231, E305, W391 | 1 each | indentation / spacing |
+
+  Per file: `first_seminar.py` 22, `exercise8.py` 22, `exercise9.py` 14, `exercise3.py` 13, `exercise6.py` 12, `exercise4.py` 11, `exercise5.py` 6, `exercise7.py` 6, `exercise2.py` 2. With `--max-line-length 120`, the total drops to 65.
+- *Why it matters:* Mostly cosmetic. Trailing whitespace and missing final newlines produce noisy diffs.
+- *Proposed change:* Run an auto-formatter (`black` or `autopep8`) once in a dedicated commit, then fix the remainder by hand. Optionally add a `setup.cfg`/`.flake8` with the agreed line length.
+
+**S21 – `first_seminar.py` (classes and names); `exercise8.py` L9 – style**
+- *Found:*
+  - `ColorTranslator` contains colour conversion plus `resize`, `zigzag`, `RLE` and Huffman helpers that have nothing to do with colour. The scripts create empty `ColorTranslator()` objects just to call them.
+  - `DCTQuantization` stores `matrix` but only `DCT()` uses it; the other methods take their data as arguments.
+  - Method and function names `RLE`, `RLE_decoder`, `RLE_frequencies`, `DCT`, `inv_DCT` and `MiniJPEG` are not snake_case (PEP 8 N802, not checked by default flake8).
+- *Why it matters:* The structure makes the code harder to navigate and to test.
+- *Proposed change:* Either module-level functions grouped by stage (colour, scan, entropy, transform), or one small class per stage, with consistent arguments. Renaming would break the exercise scripts, so it would have to be done in all files together. The assignment may require these names.
+
+**S22 – `exercise2.py`–`exercise7.py` (top-level code) – risk**
+- *Found:* `exercise2.py`–`exercise7.py` run everything at import time, with no `if __name__ == "__main__":` guard. `exercise8.py` and `exercise9.py` do have one. Importing `exercise4.py` would run FFmpeg, and `exercise2.py`/`exercise3.py` call `plt.show()`. The triple-quoted "docstrings" sit after the imports, so they are not module docstrings: `help()` and tools ignore them.
+- *Why it matters:* These scripts cannot be imported by tests or other modules without side effects.
+- *Proposed change:* Move the explanatory string to the first line of each file, and wrap the script body in a `main()` called under the `__main__` guard.
+
+**S23 – `exercise5.py` L24–30 – style (verification)**
+- *Found:* The script hard-codes the expected zigzag list (L27) and passes that list, not `zigzagged_matrix`, to `inverse_zigzag`. It never checks that the result matches `matrix1` or that `zigzagged_matrix` matches the expected list. Correctness is only shown by printing. Because of S1, `zigzagged` is empty after the call.
+- *Why it matters:* A wrong result would not be noticed unless someone reads the printout carefully.
+- *Proposed change:* Add `assert list(zigzagged_matrix) == zigzagged` and `assert np.array_equal(matrix_recovered, matrix1)`, or move these checks into the unit tests (section 5).
+
+**S24 – `exercise6.py` L46–50; `exercise7.py` L21–22 – style**
+- *Found:*
+  - `exercise6.py`: `reconstructed.astype(int)` truncates instead of rounding (51.9 → 51), and there is no clipping to [0, 255], so the printed block is slightly biased downwards. L47–48 are f-strings without placeholders.
+  - `exercise7.py`: `rle_decoder = ColorTranslator()` (L21) is created but never used; L22 decodes with `rle_encoder`.
+- *Why it matters:* Small inaccuracies and dead code.
+- *Proposed change:* Use `np.clip(np.round(reconstructed), 0, 255).astype(int)`, drop the `f` prefix, and remove or use `rle_decoder`.
+
+**S25 – `first_seminar.py` L4, L155 – risk**
+- *Found:* `import scipy` followed by `scipy.fft.idctn`. This depends on SciPy loading `scipy.fft` on demand, which recent versions do. With older SciPy versions, `scipy.fft` is not available after a bare `import scipy` and the call raises `AttributeError`.
+- *Why it matters:* Portability across SciPy versions.
+- *Proposed change:* Use `import scipy.fft` or `from scipy.fft import idctn`.
+
+#### Structure and reproducibility
+
+**S26 – `first_seminar.py` L159–174 – style (duplication)**
+- *Found:* The quality-factor scaling block is duplicated in `quantization` and `dequantize`. `dequantize` also applies `np.round` to a product of integers, which does nothing.
+- *Why it matters:* Any fix (S5, S6) has to be made twice, and the two copies can drift apart.
+- *Proposed change:* Add a helper `_scaled_q_table(qual_factor)` that both methods call.
+
+**S27 – all scripts (`'images/'`); `exercise9.py` L85 – risk**
+- *Found:* Every path is relative (`'images/'`), so the scripts only work when started from the repository root. `exercise9.py` L85 hard-codes a crop (rows 900–1100, columns 400–700) that only fits images larger than 1100×700. `amazonas.jpg` is 2337×1506, so it works.
+- *Why it matters:* Running a script from another folder, or from an IDE with a different working directory, fails with `FileNotFoundError`.
+- *Proposed change:* Use `BASE = Path(__file__).resolve().parent` and `IMAGES = BASE / "images"`. Make the crop relative to the image size.
+
+**S28 – `requirements.txt`; `README.md` – risk**
+- *Found:* `requirements.txt` exists, but no versions are pinned. FFmpeg, a required external tool (version 9.0.2 was used here), is mentioned nowhere. `README.md` contains only screenshots and does not say how to set up or run the exercises.
+- *Why it matters:* Someone else, or a grader, cannot reliably reproduce the results. `numpy` 2.x and older SciPy versions behave differently.
+- *Proposed change:* Pin the versions that were tested, e.g. `numpy==2.5.5`, `scipy==1.18.1`, `pillow==13.0.0`, `matplotlib==3.11.2`, `humanize==4.17.0`, `PyWavelets==1.10.0`. Add a short "Setup & run" section to the README (Python version, `pip install -r requirements.txt`, FFmpeg on PATH, run from repo root).
+
+**S29 – `images/*.yuv`, `images/amazonas.jpg`; `.gitignore` – risk**
+- *Found:*
+  - The repository contains about 34 MB of binary images: the four raw `.yuv` files are 5.3 / 5.3 / 7.0 / 10.6 MB and `amazonas.jpg` is 6.2 MB. `.git` is already 44 MB.
+  - The `.yuv` files can be regenerated with the four FFmpeg commands that are currently only written in the `exercise3.py` docstring.
+  - The untracked Visual Studio folder `.vs/` is not in `.gitignore`.
+- *Why it matters:* Cloning is slow, and every change to a binary adds its full size to the history.
+- *Proposed change:* Generate the `.yuv` files from `exercise3.py` with `subprocess` (or a small setup script), stop tracking them (`git rm --cached`) and add `images/*.yuv` and `.vs/` to `.gitignore`. Rewriting history to actually shrink `.git` is possible but destructive and not recommended for a submitted repo. Whether the files must stay so graders can see them is for the student to decide.
 
 ## 4. Suggestions: decision table
 
 | ID | Suggestion | File/line | Accepted/Rejected | Why |
 |---|---|---|---|---|
+| S1 | `inverse_zigzag`: never-ending loop with >64 values, empties the caller's list, rejects numpy arrays; rewrite with a precomputed index order + length check | `first_seminar.py` L75–94 | TODO (student) | TODO (student) |
+| S2 | `RLE([])` raises `IndexError`; return `[]` | `first_seminar.py` L96–109 | TODO (student) | TODO (student) |
+| S3 | `RLE_decoder`: drops odd trailing element silently, fails on float counts; validate and use `int(count)` | `first_seminar.py` L111–118 | TODO (student) | TODO (student) |
+| S4 | RLE differs from JPEG's (zero-run, value) + EOB; add variant or document | `first_seminar.py` L96–109 | TODO (student) | TODO (student) |
+| S5 | Validate quality factor 1–100 (Q=0 → `ZeroDivisionError`, Q<0/Q>100 silently behave like Q=100) | `first_seminar.py` L157–175 | TODO (student) | TODO (student) |
+| S6 | Q-table scaling differs from libjpeg integer formula for 41 Q values; use integer formula or document | `first_seminar.py` L159–164 | TODO (student) | TODO (student) |
+| S7 | Round-trip comment: main cause is uint8 YUV + studio range (256→220 levels), not coefficient rounding | `exercise2.py` L55–58 | TODO (student) | TODO (student) |
+| S8 | Colour methods assume H×W×3; add `.convert("RGB")` in scripts + shape check | `first_seminar.py` L24–42; `exercise2.py` L14; `exercise3.py` L35 | TODO (student) | TODO (student) |
+| S9 | Loop DCT is about 130× slower than SciPy (about 100 s per QF in Ex. 8); vectorise as `C @ X @ C.T` | `first_seminar.py` L138–151 | TODO (student) | TODO (student) |
+| S10 | `DCT`/`MiniJPEG` crash on non-multiple-of-8 sizes; pad and crop | `first_seminar.py` L140–147; `exercise8.py` L16–22 | TODO (student) | TODO (student) |
+| S11 | Huffman: single symbol gets empty code `''`, empty input crashes | `first_seminar.py` L191–215 | TODO (student) | TODO (student) |
+| S12 | `psnr`: handle identical images explicitly (currently `inf` + RuntimeWarning) | `exercise8.py` L46–48 | TODO (student) | TODO (student) |
+| S13 | Size comparison uses RLE pairs vs bytes; measure actual Huffman bits | `exercise8.py` L28, L84–88 | TODO (student) | TODO (student) |
+| S14 | Huffman codes the raw sequence, not the RLE output, so RLE has no effect on the bitstream | `exercise7.py` L27–40 | TODO (student) | TODO (student) |
+| S15 | JPEG2000 file is about half the JPEG size (80 KB vs 157 KB), not equal; tune `compression_level` | `exercise9.py` L73–79 | TODO (student) | TODO (student) |
+| S16 | `DWT.encode/decode` do no compression; output shape grows for odd sizes; rename/crop | `exercise9.py` L9–21 | TODO (student) | TODO (student) |
+| S17 | FFmpeg via `shell=True` f-strings with unquoted paths (fails with spaces); use argument lists | `first_seminar.py` L54; `exercise4.py` L28–32; `exercise8.py` L68; `exercise9.py` L26, L71, L75–76 | TODO (student) | TODO (student) |
+| S18 | Missing `check=True` / FFmpeg-not-installed check; `ffmpeg_metric` silently returns `None` | `exercise8.py` L68; `exercise9.py` L27–31, L71, L75 | TODO (student) | TODO (student) |
+| S19 | Outputs overwritten with `-y` into `images/`, not git-ignored; use an `output/` folder | `first_seminar.py` L54; `exercise4.py`; `exercise8.py`; `exercise9.py` | TODO (student) | TODO (student) |
+| S20 | 108 flake8 issues (44 E501, 27 W291, …); run a formatter | all `.py` files | TODO (student) | TODO (student) |
+| S21 | Class structure / non-snake_case names (`RLE`, `DCT`, `MiniJPEG`, …) | `first_seminar.py`; `exercise8.py` L9 | TODO (student) | TODO (student) |
+| S22 | No `__main__` guard in Ex. 2–7; explanatory strings are not real module docstrings | `exercise2.py`–`exercise7.py` | TODO (student) | TODO (student) |
+| S23 | `exercise5.py` never asserts the zigzag/inverse results | `exercise5.py` L24–30 | TODO (student) | TODO (student) |
+| S24 | `astype(int)` truncates instead of rounding; f-strings without placeholders; unused `rle_decoder` | `exercise6.py` L46–50; `exercise7.py` L21–22 | TODO (student) | TODO (student) |
+| S25 | `import scipy` + `scipy.fft` relies on SciPy loading submodules on demand; import `scipy.fft` explicitly | `first_seminar.py` L4, L155 | TODO (student) | TODO (student) |
+| S26 | Duplicated Q-scaling code; extract a helper | `first_seminar.py` L159–174 | TODO (student) | TODO (student) |
+| S27 | Hard-coded relative `images/` paths and fixed crop; use `Path(__file__)` | all scripts; `exercise9.py` L85 | TODO (student) | TODO (student) |
+| S28 | Unpinned `requirements.txt`, FFmpeg not documented, no run instructions | `requirements.txt`; `README.md` | TODO (student) | TODO (student) |
+| S29 | About 34 MB of binaries (`.yuv` can be regenerated); `.vs/` not git-ignored | `images/`; `.gitignore` | TODO (student) | TODO (student) |
 
 ## 5. Unit tests
 
