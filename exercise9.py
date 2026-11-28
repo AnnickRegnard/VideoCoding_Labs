@@ -83,14 +83,33 @@ if __name__ == "__main__":
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(original),
                     "-q:v", "31", "-update", "1", str(jpg)], check=True)
 
-    # JPEG2000 compression ratio = raw size / JPEG size, so both files end up similar in size
-    ratio = round(img.size / os.path.getsize(jpg))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(original),
-                    "-c:v", "libopenjpeg", "-compression_level", str(ratio),
-                    "-update", "1", str(j2k)], check=True)
+    def encode_j2k(level):
+        """Encode the original as JPEG2000 and return the file size."""
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(original),
+                        "-c:v", "libopenjpeg", "-compression_level", str(level),
+                        "-update", "1", str(j2k)], check=True)
+        return os.path.getsize(j2k)
+
+    # Using raw size / JPEG size as compression_level gives a JPEG2000 about
+    # half the JPEG size (FFmpeg's libopenjpeg does not treat the value as the
+    # exact ratio), so search for the level whose file size is closest to the
+    # JPEG. The size gets smaller as the level grows, so bisection works.
+    target = os.path.getsize(jpg)
+    ratio = round(img.size / target)
+    lo, hi = 1, 4 * ratio
+    while lo < hi:  # smallest level whose file is not larger than the JPEG
+        mid = (lo + hi) // 2
+        if encode_j2k(mid) > target:
+            lo = mid + 1
+        else:
+            hi = mid
+    candidates = [lvl for lvl in (lo - 1, lo) if lvl >= 1]
+    level = min(candidates, key=lambda lvl: abs(encode_j2k(lvl) - target))
+    encode_j2k(level)
 
     print("JPEG size:", os.path.getsize(jpg), "bytes")
-    print("JPEG2000 size:", os.path.getsize(j2k), "bytes")
+    print("JPEG2000 size:", os.path.getsize(j2k), "bytes",
+          f"(compression_level {level})")
 
     print("\nJPEG -> PSNR:", ffmpeg_metric("psnr", jpg, original), "SSIM:", ffmpeg_metric("ssim", jpg, original))
     print("JPEG2000 -> PSNR:", ffmpeg_metric("psnr", j2k, original), "SSIM:", ffmpeg_metric("ssim", j2k, original))
