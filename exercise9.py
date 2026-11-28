@@ -9,6 +9,8 @@ from first_seminar import require_ffmpeg
 
 # Paths relative to this file, so the script works from any working directory
 IMAGES = Path(__file__).resolve().parent / "images"
+# Generated (regenerable) files go here; the folder is git-ignored
+OUTPUT = Path(__file__).resolve().parent / "output"
 
 
 class DWT:
@@ -40,10 +42,11 @@ def ffmpeg_metric(metric, compressed, original):
 
 if __name__ == "__main__":
     require_ffmpeg()
+    OUTPUT.mkdir(exist_ok=True)
     # Grayscale image cropped to even size
     img = np.asarray(Image.open(IMAGES / "amazonas.jpg").convert("L"))
     img = img[:img.shape[0] - img.shape[0] % 2, :img.shape[1] - img.shape[1] % 2]
-    original = IMAGES / "amazonas_gray.png"
+    original = OUTPUT / "amazonas_gray.png"
     Image.fromarray(img).save(original)
 
 
@@ -74,8 +77,8 @@ if __name__ == "__main__":
     JPEG vs JPEG2000 at the same file size
     '''
 
-    jpg = IMAGES / "battle.jpg"
-    j2k = IMAGES / "battle.jp2"
+    jpg = OUTPUT / "battle.jpg"
+    j2k = OUTPUT / "battle.jp2"
 
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(original),
                     "-q:v", "31", "-update", "1", str(jpg)], check=True)

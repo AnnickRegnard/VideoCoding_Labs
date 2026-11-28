@@ -8,6 +8,8 @@ from matplotlib import pyplot as plt
 
 # Paths relative to this file, so the script works from any working directory
 IMAGES = Path(__file__).resolve().parent / "images"
+# Generated (regenerable) files go here; the folder is git-ignored
+OUTPUT = Path(__file__).resolve().parent / "output"
 
 
 def MiniJPEG(image, qual_factor):
@@ -59,24 +61,25 @@ def psnr(original, compressed):
 
 if __name__ == "__main__":
     require_ffmpeg()
+    OUTPUT.mkdir(exist_ok=True)
     # Y channel of the image, cropped to a multiple of 8
     img = np.asarray(Image.open(IMAGES / "amazonas.jpg").convert("RGB"))
     y = ColorTranslator(img).rgb_to_yuv()[:, :, 0]
     y = y[:y.shape[0] - y.shape[0] % 8, :y.shape[1] - y.shape[1] % 8]
-    y_png = IMAGES / "amazonas_y.png"
+    y_png = OUTPUT / "amazonas_y.png"
     Image.fromarray(y).save(y_png)
 
     # Test Mini-JPEG with 3 quality factors
     for qf in [90, 50, 10]:
         decoded, size = MiniJPEG(y, qf)
-        Image.fromarray(decoded).save(IMAGES / f"minijpeg_qf{qf}.png")
+        Image.fromarray(decoded).save(OUTPUT / f"minijpeg_qf{qf}.png")
         print("Mini-JPEG QF", qf, "-> size:", size, "RLE pairs, PSNR:", psnr(y, decoded))
 
     # Test FFmpeg JPEG (-q:v from 2 = best to 31 = worst)
     # q = 31 is the hardest compression FFmpeg allows -> hardest b/w version
     for q in [2, 10, 28, 31]:
-        out = IMAGES / f"ffmpeg_q{q}.jpg"
-        subprocess.run(["ffmpeg", "-y", "-i", str(y_png), "-q:v", str(q), str(out)],
+        out = OUTPUT / f"ffmpeg_q{q}.jpg"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(y_png), "-q:v", str(q), str(out)],
                        check=True)
         ff = np.asarray(Image.open(out).convert("L"))
         print("FFmpeg q", q, "-> size:", os.path.getsize(out), "bytes, PSNR:", psnr(y, ff))
@@ -104,7 +107,7 @@ if __name__ == "__main__":
     fig, axes = plt.subplots(1, 2, figsize=(12, 6))
     axes[0].imshow(y, cmap="gray")
     axes[0].set_title("Original Y")
-    axes[1].imshow(Image.open(IMAGES / "ffmpeg_q31.jpg"), cmap="gray")
+    axes[1].imshow(Image.open(OUTPUT / "ffmpeg_q31.jpg"), cmap="gray")
     axes[1].set_title("FFmpeg q 31")
     plt.show()
 

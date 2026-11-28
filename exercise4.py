@@ -13,11 +13,14 @@ from first_seminar import ColorTranslator, require_ffmpeg
 
 # Paths relative to this file, so the script works from any working directory
 IMAGES = Path(__file__).resolve().parent / "images"
+# Generated (regenerable) files go here; the folder is git-ignored
+OUTPUT = Path(__file__).resolve().parent / "output"
 
 
 if __name__ == "__main__":
     require_ffmpeg()
     path = IMAGES
+    OUTPUT.mkdir(exist_ok=True)
     img_name = "amazonas.jpg"
     img_path = path / img_name
     scale = 8
@@ -26,11 +29,11 @@ if __name__ == "__main__":
     translator = ColorTranslator()
 
     # 1. Default scaling (bicubic) using the class method
-    translator.resize(scale, str(img_path), str(path))
-    default_out = path / f"image_scaled_by_{scale}.jpg"
+    translator.resize(scale, str(img_path), str(OUTPUT))
+    default_out = OUTPUT / f"image_scaled_by_{scale}.jpg"
 
     # 2. Second image with nearest-neighbor via -sws_flags
-    alt_out = path / f"image_scaled_by_{scale}_{other_flag}.jpg"
+    alt_out = OUTPUT / f"image_scaled_by_{scale}_{other_flag}.jpg"
     cmd = ["ffmpeg", "-y", "-i", str(img_path), "-sws_flags", other_flag,
            "-vf", f"scale=iw/{scale}:ih/{scale}", str(alt_out)]
     subprocess.run(cmd, check=True)
