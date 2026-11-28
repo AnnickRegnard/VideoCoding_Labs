@@ -144,7 +144,7 @@ if __name__ == "__main__":
     rec_error = np.max(np.abs(gray_img[:reconstructed.shape[0], :reconstructed.shape[1]].astype(int) - reconstructed.astype(int)))
     print(f"DWT Perfect Reconstruction max pixel error: {rec_error}")
 
-    # Part 2: JPEG vs JPEG2000 FFmpeg Battle (passing None auto-matches JPEG2000 size to JPEG size)
+    # Part 2: JPEG vs JPEG2000 FFmpeg Battle
     run_battle(image_path, jpeg_q=31, j2k_compression_ratio=24)
 
 

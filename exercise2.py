@@ -38,3 +38,7 @@ plt.show()
 # - Integer clipping to uint8 [0, 255]
 # - Floating-point precision limits
 
+'''
+Round trip: RGB → YUV → RGB. Do you get exactly the same values? If not, why not?
+'''
+

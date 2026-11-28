@@ -58,4 +58,7 @@ and fine spatial detail than to color. JPEG and video codecs exploit this by sub
 chroma (U, V) more aggressively, saving significant bandwidth and storage with minimal perceived quality loss.
 '''
 
+Hint: FFmpeg extractplanes / mergeplanes, or do it in Python
+Explain in 2-3 lines why JPEG and every video codec do this
+'''
 

@@ -160,7 +160,7 @@ class ColorTranslator:
         return values, freq
    
 
-
+# --- Huffman coding ---
 class Node:
     """Huffman tree node."""
     def __init__(self, symbol=None, frequency=None):
