@@ -11,7 +11,7 @@
 | Working branch | `ai-review` |
 | Scope | `first_seminar.py` (classes `ColorTranslator`, `DCTQuantization`, `Node`; functions `build_huffman_tree`, `generate_huffman_codes`) and the exercise scripts `exercise2.py` – `exercise9.py`. Exercises 1–9 were written by the student without AI. `README.md`, `requirements.txt` and `images/` are not reviewed as code. |
 
-The accept/reject decisions were discussed with a second AI assistant (Claude, chat) and then checked by me against the code.
+The accept/reject decisions, the test-failure verdicts and a draft of section 8 were discussed with a second AI assistant (Claude, chat) and then checked and edited by me.
 
 ## 2. Prompts used
 
@@ -152,6 +152,30 @@ Apply the remaining S21 renames (inv_DCT, RLE_frequencies, MiniJPEG and DCT if n
 6. Section 7.4: keep your notes (the -update warning, .yuv files still in the history, Black in a temporary environment), and remove the unused-import note once step 2 is done.
 
 Then run python -m pytest -v and flake8, update the "after" results in section 6 and the commit list in section 7, and list everything still marked TODO (student).
+```
+
+### Prompt 7
+
+```text
+Do NOT change any of my answers to the exercise questions, and do not change any code or tests in this step. Only edit AI_REVIEW.md, apart from the S7 commit below.
+
+1. S7: I have rewritten the round-trip comment in exercise2.py myself. Do not change its content. Commit it as "S7: rewrite round-trip comment (student)", mark S7 as applied in section 7, and remove it from the TODO list.
+
+2. N1 (Exercise 9): add this decision to section 7 VERBATIM:
+"N1: REJECTED — I keep FFmpeg's default JPEG2000 settings, because Exercise 9 asks to compare the codecs as FFmpeg provides them, and tuning the wavelet type is beyond the scope of the exercise. My conclusion paragraph answers why JPEG is still used everywhere (compatibility, hardware support, decoding cost), which does not depend on which codec wins at this particular size. Known limitation: my conclusion text and images/image.png were produced with the earlier comparison, where the JPEG2000 file was about half the JPEG size. After S15, at equal size (JPEG2000 159,814 B vs JPEG 156,850 B) with FFmpeg's default reversible 5/3 wavelet, JPEG2000 scores lower (PSNR 29.25 vs 31.98 dB, SSIM 0.856 vs 0.929). This is probably because the 5/3 wavelet is designed for lossless coding, while lossy JPEG2000 normally uses the 9/7 wavelet."
+
+3. Write section 8 (Critical reflection) with this text VERBATIM:
+"## 8. Critical reflection
+
+The AI was most useful for edge cases. All six failing tests (F1-F6) were caused by my code, not by the AI's tests: an unquoted input path, an infinite loop and a hidden side effect in inverse_zigzag, a crash on empty RLE input, no validation of the quality factor, and an undecodable Huffman code for a single symbol. None of them affected the results of the exercises, which is exactly why I had not found them myself.
+
+The AI was weakest at the context of the assignment. Several suggestions contradicted or ignored what the slides ask for: reporting real Huffman bits when the slides allow RLE symbols (S13), adding asserts to a demo script that the test suite already covers (S23), and bit-exact libjpeg tables that the exercise does not require (S6). Its diagnosis of the failures also needed checking: for F5b it called its own test wrong using a libjpeg argument that contradicts its own verdict on F5a, and for F2 it offered to document a side effect instead of fixing it. I rejected both.
+
+Being critical also applied to my own side. Two of my first reasons (S21, S24) were wrong about the code, and they were only corrected after checking them against the actual files. The most important lesson came from S15: once the JPEG2000 comparison was made fair (equal file size), the result changed. That showed me that a benchmark is only meaningful if the conditions are controlled, and that accepting a 'small' methodological suggestion can change a conclusion."
+
+4. In section 1, replace the disclosure sentence with: "The accept/reject decisions, the test-failure verdicts and a draft of section 8 were discussed with a second AI assistant (Claude, chat) and then checked and edited by me."
+
+Commit with the message "AI_REVIEW: S7 applied, N1 decision, critical reflection", then list anything still marked TODO (student).
 ```
 
 ## 3. Code review (AI output)
@@ -712,7 +736,9 @@ All commits are on branch `ai-review`, starting from `3038305` (the reviewed cod
 | `9ff25b8` | Record prompt 6 and corrected decisions for S19, S21, S24 | `AI_REVIEW.md` |
 | `27d413e` | S21: remaining snake_case renames | `exercise6.py`, `exercise8.py`, `first_seminar.py`, `tests/test_color_translator.py`, `tests/test_dct_quantization.py`, `tests/test_minijpeg.py` |
 | `091c453` | tests: remove unused import | `tests/test_huffman.py` |
-| *(this commit)* | Update section 6 "after" results and section 7 after prompt 6 | `AI_REVIEW.md` |
+| `1a0a01e` | Update section 6 "after" results and section 7 after prompt 6 | `AI_REVIEW.md` |
+| `6a99800` | S7: rewrite round-trip comment (student) | `exercise2.py` |
+| *(this commit)* | AI_REVIEW: S7 applied, N1 decision, critical reflection | `AI_REVIEW.md` |
 
 ### 7.2 Suggestions and where they were applied
 
@@ -724,7 +750,7 @@ All commits are on branch `ai-review`, starting from `3038305` (the reviewed cod
 | S4 | PARTIALLY ACCEPTED | `eb82e34` | Comment only: generic RLE vs JPEG (zero-run, value) + EOB. Implementation unchanged. |
 | S5 | ACCEPTED | `465a076` | `ValueError` for quality factors outside 1–100, inside the S26 helper. |
 | S6 | REJECTED | – | – |
-| S7 | ACCEPTED | **not applied by the AI** | The student's reason says "I rewrite the comment myself". The comment in `exercise2.py` is unchanged. TODO (student) |
+| S7 | ACCEPTED | `6a99800` (by the student) | The round-trip comment in `exercise2.py` was rewritten by the student and committed unchanged by the AI. |
 | S8 | ACCEPTED | `1a04baf` | `.convert("RGB")` in `exercise2.py`/`exercise3.py`. `rgb_to_yuv`/`yuv_to_rgb` raise `ValueError` unless the image is H×W×3; RGBA is also rejected. |
 | S9 | ACCEPTED | `d05f314` | `DCT()` = `C @ X @ C.T`, where `C` is built by `_dct_matrix()` from the DCT-II formula, with comments. Measured: about 0.002 ms per block (it was about 1.9 ms). |
 | S10 | ACCEPTED | `1cdd7fc` | `MiniJPEG` pads with edge replication to a multiple of 8 and crops after decoding. `DCT()` raises `ValueError` for blocks that are not 8×8. |
@@ -761,7 +787,7 @@ All commits are on branch `ai-review`, starting from `3038305` (the reviewed cod
 - **N1 – Changed numbers in Ex. 9.** (The Ex. 8 changes are documented in 7.3.)
   - *Ex. 9:* with S15, the JPEG 2000 file is now the same size as the JPEG (159,814 B at `compression_level` 11 vs 156,850 B). At that size it measured **lower** than JPEG: PSNR 29.25 vs 31.98 dB, SSIM 0.856 vs 0.929.
   - The conclusion text in `exercise9.py` ("If JPEG2000 wins…") and the README screenshot `images/image.png` were made with the old, half-size JPEG 2000 file.
-  - FFmpeg's `libopenjpeg` encoder defaults to `-irreversible 0`, the reversible 5/3 wavelet; the 9/7 wavelet used for lossy JPEG 2000 is `-irreversible 1`. That setting can affect this comparison. Not changed, because it was not part of any suggestion. TODO (student)
+  - FFmpeg's `libopenjpeg` encoder defaults to `-irreversible 0`, the reversible 5/3 wavelet; the 9/7 wavelet used for lossy JPEG 2000 is `-irreversible 1`. That setting can affect this comparison. Not changed, because it was not part of any suggestion. Student's decision: see 7.5.
 - **N2 – Part of S19 not applied.** In line with the corrected decision (PARTIALLY ACCEPTED, prompt 6), the input file name is not added to the `resize` output names; only the `output/` folder part was applied.
 - **N4 – `exercise8.py` still crops the Y channel to a multiple of 8 before calling `mini_jpeg`.** Since S10, the function would also work without the crop. Kept at the student's request (prompt 6), so the results stay comparable with the reported ones.
 - **N5 – An existing FFmpeg warning in Ex. 4.** The nearest-neighbour command prints "does not contain an image sequence pattern … use the -update option". The file is still written correctly. `exercise9.py` avoids this warning with `-update 1`. Not changed, because no review suggestion covered it.
@@ -769,6 +795,14 @@ All commits are on branch `ai-review`, starting from `3038305` (the reviewed cod
 - **N7 – History.** The `.yuv` files and the old outputs are still in earlier commits, so `.git` stays the same size, as decided in S29.
 - **N8 – Tools installed outside the project.** black 26.10.1 and flake8 7.5.0 were installed in a temporary virtual environment in the AI session's scratch folder, not in the project's `venv`. Only `pytest` was installed in the project `venv` (it is in `requirements.txt`).
 
+### 7.5 Student decisions on the AI notes
+
+N1: REJECTED — I keep FFmpeg's default JPEG2000 settings, because Exercise 9 asks to compare the codecs as FFmpeg provides them, and tuning the wavelet type is beyond the scope of the exercise. My conclusion paragraph answers why JPEG is still used everywhere (compatibility, hardware support, decoding cost), which does not depend on which codec wins at this particular size. Known limitation: my conclusion text and images/image.png were produced with the earlier comparison, where the JPEG2000 file was about half the JPEG size. After S15, at equal size (JPEG2000 159,814 B vs JPEG 156,850 B) with FFmpeg's default reversible 5/3 wavelet, JPEG2000 scores lower (PSNR 29.25 vs 31.98 dB, SSIM 0.856 vs 0.929). This is probably because the 5/3 wavelet is designed for lossless coding, while lossy JPEG2000 normally uses the 9/7 wavelet.
+
 ## 8. Critical reflection
 
-TODO (student)
+The AI was most useful for edge cases. All six failing tests (F1-F6) were caused by my code, not by the AI's tests: an unquoted input path, an infinite loop and a hidden side effect in inverse_zigzag, a crash on empty RLE input, no validation of the quality factor, and an undecodable Huffman code for a single symbol. None of them affected the results of the exercises, which is exactly why I had not found them myself.
+
+The AI was weakest at the context of the assignment. Several suggestions contradicted or ignored what the slides ask for: reporting real Huffman bits when the slides allow RLE symbols (S13), adding asserts to a demo script that the test suite already covers (S23), and bit-exact libjpeg tables that the exercise does not require (S6). Its diagnosis of the failures also needed checking: for F5b it called its own test wrong using a libjpeg argument that contradicts its own verdict on F5a, and for F2 it offered to document a side effect instead of fixing it. I rejected both.
+
+Being critical also applied to my own side. Two of my first reasons (S21, S24) were wrong about the code, and they were only corrected after checking them against the actual files. The most important lesson came from S15: once the JPEG2000 comparison was made fair (equal file size), the result changed. That showed me that a benchmark is only meaningful if the conditions are controlled, and that accepting a 'small' methodological suggestion can change a conclusion.
