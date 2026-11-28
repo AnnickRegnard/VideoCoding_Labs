@@ -127,6 +127,33 @@ Now apply ONLY the accepted suggestions (including the accepted part of the part
 Also add this sentence to section 1: "The accept/reject decisions were discussed with a second AI assistant (Claude, chat) and then checked by me against the code."
 ```
 
+### Prompt 6
+
+```text
+Do NOT change any of my answers to the exercise questions: no explanatory comments, conclusion texts, "Results" comments or README text in any exercise file, and do not overwrite images/image.png. Only change what this prompt explicitly asks for.
+
+1. Corrected decisions. Replace these three rows in the section 4 table with my reasons VERBATIM:
+- S19: PARTIALLY ACCEPTED — Inputs and generated outputs should be separate, and the slides warn against uploading large files, so regenerable outputs now go to a git-ignored output/ folder. I do not apply the part that adds the input file name to the resize output names, because it would break two existing tests and does not fix a bug.
+- S21: ACCEPTED — DCT and inv_DCT are methods and MiniJPEG is a function, not classes, so PEP8 requires snake_case for all of them. I rename DCT→dct, inv_DCT→inverse_dct, RLE→rle_encode, RLE_decoder→rle_decode, RLE_frequencies→rle_frequencies and MiniJPEG→mini_jpeg, and keep the current class structure.
+- S24: ACCEPTED — The quantization already rounds. The astype(int) only affects the printed reconstructed block, but truncating there shows values up to 1 lower than the real reconstruction, so rounding makes the printout correct. The f-strings without placeholders and the unused variable are trivial clean-ups.
+Apply the remaining S21 renames (inv_DCT, RLE_frequencies, MiniJPEG and DCT if not already done) in one commit "S21: remaining snake_case renames", updating every caller and the method names in the tests and nothing else.
+
+2. Unused import in the tests: this one is the AI's code, so remove it (one commit "tests: remove unused import"). Do not change anything else in the tests.
+
+3. Exercise 9 investigation. Report only: do not commit code changes and do not edit my conclusion text.
+- First run ffmpeg -h encoder=<the JPEG2000 encoder my code uses> and confirm which wavelet it uses by default and which option selects the 9/7 (irreversible) wavelet. Quote the relevant help lines.
+- Then, in a temporary script in output/ (not committed), repeat the comparison with the 9/7 wavelet, tuning the setting until the JPEG2000 file is within 3% of the JPEG size. Report the file sizes, PSNR and SSIM for: (a) the old half-size JPEG2000, (b) the current equal-size 5/3 result, (c) the equal-size 9/7 result, next to the JPEG.
+- Save comparison crops of each into output/ and tell me which screenshot I would need to retake. I will decide what to change in exercise9.py and in my conclusion myself.
+
+4. Exercise 8: keep the crop to a multiple of 8 (I agree it keeps the results comparable) and keep my "Results" comment as it is. In section 7, document that S9 changed the results very slightly (for example 1,640,345 → 1,640,341 RLE pairs, PSNR under 0.001 dB) and that the comment shows the numbers from before the change.
+
+5. S7 stays as "TODO (student)". I will rewrite that comment myself.
+
+6. Section 7.4: keep your notes (the -update warning, .yuv files still in the history, Black in a temporary environment), and remove the unused-import note once step 2 is done.
+
+Then run python -m pytest -v and flake8, update the "after" results in section 6 and the commit list in section 7, and list everything still marked TODO (student).
+```
+
 ## 3. Code review (AI output)
 
 > Everything in this section was written by the AI. It describes the code at commit `3038305`. No repository file was changed during the review.
@@ -368,12 +395,12 @@ These were verified and need no change. They are listed so the suggestions below
 | S16 | `DWT.encode/decode` do no compression; output shape grows for odd sizes; rename/crop | `exercise9.py` L9–21 | PARTIALLY ACCEPTED | I keep the encode/decode names because they match the slide's wording ("encodes and decodes with the DWT") and the DCT class. The transform itself is what the exercise asks for, not compression. I accept cropping the reconstruction for odd sizes, since it must have the original shape. |
 | S17 | FFmpeg via `shell=True` f-strings with unquoted paths (fails with spaces); use argument lists | `first_seminar.py` L54; `exercise4.py` L28–32; `exercise8.py` L68; `exercise9.py` L26, L71, L75–76 | ACCEPTED | Paths with spaces are common on Windows, and shell=True with f-strings breaks on them (and allows shell injection). Argument lists are the correct way to call FFmpeg from subprocess. |
 | S18 | Missing `check=True` / FFmpeg-not-installed check; `ffmpeg_metric` silently returns `None` | `exercise8.py` L68; `exercise9.py` L27–31, L71, L75 | ACCEPTED | Silent failures are dangerous: if FFmpeg fails, ffmpeg_metric returns None and the report would contain wrong results without any error. check=True and an explicit check that FFmpeg is installed make failures visible. |
-| S19 | Outputs overwritten with `-y` into `images/`, not git-ignored; use an `output/` folder | `first_seminar.py` L54; `exercise4.py`; `exercise8.py`; `exercise9.py` | ACCEPTED | Inputs and generated outputs should be separate, and the slides warn against uploading large files. Regenerable outputs go to a git-ignored output/ folder, and only the screenshots required for the delivery are kept in the repo. |
+| S19 | Outputs overwritten with `-y` into `images/`, not git-ignored; use an `output/` folder | `first_seminar.py` L54; `exercise4.py`; `exercise8.py`; `exercise9.py` | PARTIALLY ACCEPTED | Inputs and generated outputs should be separate, and the slides warn against uploading large files, so regenerable outputs now go to a git-ignored output/ folder. I do not apply the part that adds the input file name to the resize output names, because it would break two existing tests and does not fix a bug. |
 | S20 | 108 flake8 issues (44 E501, 27 W291, …); run a formatter | all `.py` files | ACCEPTED | The slides say PEP8 is a plus. I apply the formatter in one separate commit at the end so the functional changes stay easy to review in the history. |
-| S21 | Class structure / non-snake_case names (`RLE`, `DCT`, `MiniJPEG`, …) | `first_seminar.py`; `exercise8.py` L9 | PARTIALLY ACCEPTED | Class names like DCT and MiniJPEG are PEP8-compliant (CapWords, with acronyms in capitals), so I keep them. Methods must be snake_case, so I rename RLE/RLE_decoder to rle_encode/rle_decode and update every caller and test. |
+| S21 | Class structure / non-snake_case names (`RLE`, `DCT`, `MiniJPEG`, …) | `first_seminar.py`; `exercise8.py` L9 | ACCEPTED | DCT and inv_DCT are methods and MiniJPEG is a function, not classes, so PEP8 requires snake_case for all of them. I rename DCT→dct, inv_DCT→inverse_dct, RLE→rle_encode, RLE_decoder→rle_decode, RLE_frequencies→rle_frequencies and MiniJPEG→mini_jpeg, and keep the current class structure. |
 | S22 | No `__main__` guard in Ex. 2–7; explanatory strings are not real module docstrings | `exercise2.py`–`exercise7.py` | ACCEPTED | Without a __main__ guard, importing a script runs it, including FFmpeg calls. Moving the explanations into real module docstrings is also cheap and correct. |
 | S23 | `exercise5.py` never asserts the zigzag/inverse results | `exercise5.py` L24–30 | REJECTED | exercise5.py is a demo script meant to print and show the result. Correctness checks belong in the pytest suite, which now covers zigzag and inverse_zigzag. |
-| S24 | `astype(int)` truncates instead of rounding; f-strings without placeholders; unused `rle_decoder` | `exercise6.py` L46–50; `exercise7.py` L21–22 | ACCEPTED | Truncating with astype(int) instead of rounding is a real error in quantization (JPEG rounds to the nearest integer). The f-strings without placeholders and the unused variable are trivial clean-ups. |
+| S24 | `astype(int)` truncates instead of rounding; f-strings without placeholders; unused `rle_decoder` | `exercise6.py` L46–50; `exercise7.py` L21–22 | ACCEPTED | The quantization already rounds. The astype(int) only affects the printed reconstructed block, but truncating there shows values up to 1 lower than the real reconstruction, so rounding makes the printout correct. The f-strings without placeholders and the unused variable are trivial clean-ups. |
 | S25 | `import scipy` + `scipy.fft` relies on SciPy loading submodules on demand; import `scipy.fft` explicitly | `first_seminar.py` L4, L155 | ACCEPTED | Importing scipy.fft explicitly is clearer and does not depend on the SciPy version loading submodules on demand. |
 | S26 | Duplicated Q-scaling code; extract a helper | `first_seminar.py` L159–174 | ACCEPTED | Extracting the quality scaling into one helper removes duplicated code, and the S5 validation then lives in a single place. |
 | S27 | Hard-coded relative `images/` paths and fixed crop; use `Path(__file__)` | all scripts; `exercise9.py` L85 | PARTIALLY ACCEPTED | Paths relative to the working directory break when the scripts are run from another folder, so I build them from Path(__file__). I keep the fixed crop in Exercise 9 because it is deliberate: it zooms into the region where blocking and ringing are visible for the screenshots. |
