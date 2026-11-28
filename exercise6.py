@@ -27,7 +27,7 @@ if __name__ == "__main__":
     dct_quantizer = DCTQuantization(block_8x8)
 
     # 1. Apply forward DCT-II
-    dct_block = dct_quantizer.DCT()
+    dct_block = dct_quantizer.dct()
 
     # 2. Compare different Quality Factors (high, medium, low)
     print("\n--------------------------")
@@ -40,7 +40,7 @@ if __name__ == "__main__":
         dct_deq = dct_quantizer.dequantize(dct_q, qf)
 
         # Reconstruct block with Inverse DCT
-        reconstructed = dct_quantizer.inv_DCT(dct_deq)
+        reconstructed = dct_quantizer.inverse_dct(dct_deq)
 
         # Count zeroed coefficients
         zeros_count = np.sum(dct_q == 0)

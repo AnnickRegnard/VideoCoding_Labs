@@ -167,7 +167,7 @@ class ColorTranslator:
             decoded.extend([value] * count)
         return np.array(decoded)
 
-    def RLE_frequencies(self, rle):
+    def rle_frequencies(self, rle):
         """Compute symbol frequencies from RLE output for Huffman coding."""
         counts = {}
         for i in range(1, len(rle), 2):
@@ -203,7 +203,7 @@ class DCTQuantization:
                 C[u][x] = a * np.cos((np.pi / n) * (x + 0.5) * u)
         return C
 
-    def DCT(self):
+    def dct(self):
         """Forward DCT-II on 8x8 block with JPEG level shift (-128)."""
         if self.matrix.shape != (8, 8):
             raise ValueError(f"DCT expects an 8x8 block, got shape {self.matrix.shape}")
@@ -212,7 +212,7 @@ class DCTQuantization:
         # (@ C.T). Same result as the 4 nested sums, ~100x faster.
         return _DCT_MATRIX @ block @ _DCT_MATRIX.T
 
-    def inv_DCT(self, dct):
+    def inverse_dct(self, dct):
         """Inverse DCT using SciPy's orthonormal IDCT, then add back 128."""
         return scipy.fft.idctn(dct, norm="ortho") + 128.0
 

@@ -1,4 +1,4 @@
-"""Tests for first_seminar.DCTQuantization (DCT, inv_DCT, quantization,
+"""Tests for first_seminar.DCTQuantization (dct, inverse_dct, quantization,
 dequantize)."""
 import numpy as np
 import pytest
@@ -50,12 +50,12 @@ def scaled_table(q):
 
 
 # --------------------------------------------------------------------------
-# DCT
+# dct
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("c", [0, 100, 128, 200, 255])
 def test_dct_of_constant_block_has_only_dc(c):
-    dct = DCTQuantization(np.full((8, 8), c, dtype=float)).DCT()
+    dct = DCTQuantization(np.full((8, 8), c, dtype=float)).dct()
     # Orthonormal 2-D DCT: DC = (1/8) * sum(block - 128) = 8 * (c - 128).
     assert dct[0, 0] == pytest.approx(8 * (c - 128), abs=FLOAT_ATOL)
     ac = dct.copy()
@@ -69,13 +69,13 @@ def test_dct_of_a_basis_image_is_a_single_coefficient(u, v):
     block = 128 + amplitude * basis(u, v)
     expected = np.zeros((8, 8))
     expected[u, v] = amplitude
-    assert np.allclose(DCTQuantization(block).DCT(), expected, atol=FLOAT_ATOL)
+    assert np.allclose(DCTQuantization(block).dct(), expected, atol=FLOAT_ATOL)
 
 
 def test_dct_preserves_energy_parseval():
     # An orthonormal transform keeps the sum of squares (Parseval).
     block = np.random.default_rng(0).integers(0, 256, (8, 8)).astype(float)
-    dct = DCTQuantization(block).DCT()
+    dct = DCTQuantization(block).dct()
     # Relative tolerance 1e-12: both sums are ~1e6 and float64 keeps ~15-16
     # significant digits; 1e-12 allows for accumulated rounding.
     assert np.sum(dct ** 2) == pytest.approx(np.sum((block - 128) ** 2),
@@ -86,24 +86,24 @@ def test_dct_accepts_uint8_without_overflow():
     block = np.full((8, 8), 200, dtype=np.uint8)
     # If the -128 shift were done in uint8 it would still work for 200, but
     # 50 - 128 would wrap to 178; check a value below 128 as well.
-    assert DCTQuantization(block).DCT()[0, 0] == pytest.approx(576, abs=FLOAT_ATOL)
+    assert DCTQuantization(block).dct()[0, 0] == pytest.approx(576, abs=FLOAT_ATOL)
     block = np.full((8, 8), 50, dtype=np.uint8)
-    assert DCTQuantization(block).DCT()[0, 0] == pytest.approx(-624, abs=FLOAT_ATOL)
+    assert DCTQuantization(block).dct()[0, 0] == pytest.approx(-624, abs=FLOAT_ATOL)
 
 
 def test_dct_of_example_block_known_dc():
     # Published DC coefficient of the example block: -415.38 (2 decimals).
-    dc = DCTQuantization(EXAMPLE_BLOCK).DCT()[0, 0]
+    dc = DCTQuantization(EXAMPLE_BLOCK).dct()[0, 0]
     # Tolerance 0.005: the reference value is only given to 2 decimals.
     assert dc == pytest.approx(-415.375, abs=0.005)
 
 
 # --------------------------------------------------------------------------
-# inv_DCT
+# inverse_dct
 # --------------------------------------------------------------------------
 
 def test_inv_dct_of_zero_coefficients_is_mid_grey():
-    out = DCTQuantization().inv_DCT(np.zeros((8, 8)))
+    out = DCTQuantization().inverse_dct(np.zeros((8, 8)))
     assert np.allclose(out, 128, atol=FLOAT_ATOL)
 
 
@@ -111,7 +111,7 @@ def test_inv_dct_of_zero_coefficients_is_mid_grey():
 def test_inv_dct_undoes_dct(seed):
     block = np.random.default_rng(seed).integers(0, 256, (8, 8)).astype(float)
     codec = DCTQuantization(block)
-    assert np.allclose(codec.inv_DCT(codec.DCT()), block, atol=FLOAT_ATOL)
+    assert np.allclose(codec.inverse_dct(codec.dct()), block, atol=FLOAT_ATOL)
 
 
 # --------------------------------------------------------------------------
@@ -120,7 +120,7 @@ def test_inv_dct_undoes_dct(seed):
 
 def test_quantization_example_block_q50_known_result():
     codec = DCTQuantization(EXAMPLE_BLOCK)
-    q = codec.quantization(codec.DCT(), 50)
+    q = codec.quantization(codec.dct(), 50)
     assert np.array_equal(q, EXAMPLE_QUANTIZED_Q50)
 
 
@@ -145,7 +145,7 @@ def test_quantization_q1_divides_by_255():
 
 def test_lower_quality_gives_more_zeros_especially_high_frequencies():
     codec = DCTQuantization(EXAMPLE_BLOCK)
-    dct = codec.DCT()
+    dct = codec.dct()
     u, v = np.indices((8, 8))
     high = (u + v) >= 8   # bottom-right half = high frequencies
     zeros, high_zeros = [], []

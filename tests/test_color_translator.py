@@ -209,7 +209,7 @@ def test_inverse_zigzag_terminates_on_wrong_length():
 
 
 # --------------------------------------------------------------------------
-# rle_encode / rle_decode / RLE_frequencies
+# rle_encode / rle_decode / rle_frequencies
 # --------------------------------------------------------------------------
 
 RLE_CASES = {
@@ -248,7 +248,7 @@ def test_rle_counts_sum_to_input_length_and_no_adjacent_equal_values():
 
 
 def test_rle_works_on_zigzag_output_of_numpy_block():
-    # MiniJPEG feeds zigzag(np.ndarray) into RLE.
+    # mini_jpeg feeds zigzag(np.ndarray) into RLE.
     ct = ColorTranslator()
     block = np.zeros((8, 8))
     block[0, 0] = -26.0
@@ -258,7 +258,7 @@ def test_rle_works_on_zigzag_output_of_numpy_block():
 
 def test_rle_frequencies_match_symbol_counts():
     seq = [1, 1, 1, 6, 6, 4, 7, 7, 7, 7, 8, 8, 5, 3, 3, 3, 3, 3, 3, 1]
-    values, freq = ColorTranslator().RLE_frequencies(ColorTranslator().rle_encode(seq))
+    values, freq = ColorTranslator().rle_frequencies(ColorTranslator().rle_encode(seq))
     got = dict(zip(values.tolist(), freq.tolist()))
     expected = {v: seq.count(v) for v in set(seq)}
     assert got == expected

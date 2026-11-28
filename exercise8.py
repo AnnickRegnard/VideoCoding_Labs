@@ -12,7 +12,7 @@ IMAGES = Path(__file__).resolve().parent / "images"
 OUTPUT = Path(__file__).resolve().parent / "output"
 
 
-def MiniJPEG(image, qual_factor):
+def mini_jpeg(image, qual_factor):
     """
     Encode: 8x8 blocks -> DCT -> quantization -> zigzag -> RLE
     Decode: RLE -> inverse zigzag -> dequantization -> inverse DCT
@@ -32,7 +32,7 @@ def MiniJPEG(image, qual_factor):
             codec = DCTQuantization(padded[i : i + 8, j : j + 8])
 
             # Encode
-            dct_q = codec.quantization(codec.DCT(), qual_factor)
+            dct_q = codec.quantization(codec.dct(), qual_factor)
             zigzagged = translator.zigzag(dct_q)
             rle = translator.rle_encode(zigzagged)
             size += len(rle) // 2  # each (value, count) pair
@@ -40,7 +40,7 @@ def MiniJPEG(image, qual_factor):
             # Decode
             zigzag_rec = list(translator.rle_decode(rle))
             dct_q_rec = translator.inverse_zigzag(zigzag_rec)
-            decoded[i : i + 8, j : j + 8] = codec.inv_DCT(
+            decoded[i : i + 8, j : j + 8] = codec.inverse_dct(
                 codec.dequantize(dct_q_rec, qual_factor)
             )
 
@@ -74,7 +74,7 @@ if __name__ == "__main__":
 
     # Test Mini-JPEG with 3 quality factors
     for qf in [90, 50, 10]:
-        decoded, size = MiniJPEG(y, qf)
+        decoded, size = mini_jpeg(y, qf)
         Image.fromarray(decoded).save(OUTPUT / f"minijpeg_qf{qf}.png")
         print(
             "Mini-JPEG QF", qf, "-> size:", size, "RLE pairs, PSNR:", psnr(y, decoded)
