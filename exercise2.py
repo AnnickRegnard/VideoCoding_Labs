@@ -36,21 +36,20 @@ if __name__ == "__main__":
 
     axes[0, 2].axis("off")
 
-    axes[1, 0].imshow(yuv[:, :, 0], cmap='gray')
+    axes[1, 0].imshow(yuv[:, :, 0], cmap="gray")
     axes[1, 0].set_title("Y")
     axes[1, 0].axis("off")
 
-    axes[1, 1].imshow(yuv[:, :, 1], cmap='gray')
+    axes[1, 1].imshow(yuv[:, :, 1], cmap="gray")
     axes[1, 1].set_title("U")
     axes[1, 1].axis("off")
 
-    axes[1, 2].imshow(yuv[:, :, 2], cmap='gray')
+    axes[1, 2].imshow(yuv[:, :, 2], cmap="gray")
     axes[1, 2].set_title("V")
     axes[1, 2].axis("off")
 
     plt.tight_layout()
     plt.show()
-
 
     # Round trip: RGB → YUV → RGB. Do you get exactly the same values? If not, why not?
 

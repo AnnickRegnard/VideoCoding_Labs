@@ -9,7 +9,7 @@ ffmpeg -y -i images/amazonas.jpg -pix_fmt yuv420p output/amazonas_420.yuv
 ffmpeg -y -i images/amazonas.jpg -pix_fmt yuv411p output/amazonas_411.yuv
 Then compares their sizes.
 
-2. Converts the amazonas image to YUV. Applies a Gaussian blur only to Y in one copy, 
+2. Converts the amazonas image to YUV. Applies a Gaussian blur only to Y in one copy,
 and only to U and V in another, to see which loss is more noticeable.
 """
 
@@ -33,21 +33,30 @@ if __name__ == "__main__":
     require_ffmpeg()
     OUTPUT.mkdir(exist_ok=True)
     for fmt in ["444", "422", "420", "411"]:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error",
-                        "-i", str(IMAGES / "amazonas.jpg"),
-                        "-pix_fmt", f"yuv{fmt}p",
-                        str(OUTPUT / f"amazonas_{fmt}.yuv")], check=True)
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                str(IMAGES / "amazonas.jpg"),
+                "-pix_fmt",
+                f"yuv{fmt}p",
+                str(OUTPUT / f"amazonas_{fmt}.yuv"),
+            ],
+            check=True,
+        )
 
-    size411 = os.stat(OUTPUT / 'amazonas_411.yuv').st_size
-    size420 = os.stat(OUTPUT / 'amazonas_420.yuv').st_size
-    size422 = os.stat(OUTPUT / 'amazonas_422.yuv').st_size
-    size444 = os.stat(OUTPUT / 'amazonas_444.yuv').st_size
+    size411 = os.stat(OUTPUT / "amazonas_411.yuv").st_size
+    size420 = os.stat(OUTPUT / "amazonas_420.yuv").st_size
+    size422 = os.stat(OUTPUT / "amazonas_422.yuv").st_size
+    size444 = os.stat(OUTPUT / "amazonas_444.yuv").st_size
 
-    print("size of 4:4:4 is "+ naturalsize(size444))
-    print("size of 4:2:2 is "+ naturalsize(size422))
-    print("size of 4:2:0 is "+ naturalsize(size420))
-    print("size of 4:1:1 is "+ naturalsize(size411))
-
+    print("size of 4:4:4 is " + naturalsize(size444))
+    print("size of 4:2:2 is " + naturalsize(size422))
+    print("size of 4:2:0 is " + naturalsize(size420))
+    print("size of 4:1:1 is " + naturalsize(size411))
 
     img = np.asarray(Image.open(IMAGES / "amazonas.jpg").convert("RGB"))
 
@@ -63,7 +72,6 @@ if __name__ == "__main__":
 
     rgb1 = ColorTranslator(c1).yuv_to_rgb()
     rgb2 = ColorTranslator(c2).yuv_to_rgb()
-
 
     fig, axes = plt.subplots(1, 3, figsize=(10, 5))
 
@@ -82,9 +90,9 @@ if __name__ == "__main__":
     plt.tight_layout()
     plt.show()
 
-
-    '''
-    Blurring luma (Y) is immediately noticeable because the human eye is much more sensitive to brightness 
-    and fine spatial detail than to color. JPEG and video codecs exploit this by subsampling or compressing 
-    chroma (U, V) more aggressively, saving significant bandwidth and storage with minimal perceived quality loss.
-    '''
+    """
+    Blurring luma (Y) is immediately noticeable because the human eye is much more
+    sensitive to brightness and fine spatial detail than to color. JPEG and video codecs
+    exploit this by subsampling or compressing chroma (U, V) more aggressively, saving
+    significant bandwidth and storage with minimal perceived quality loss.
+    """

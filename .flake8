@@ -1,0 +1,5 @@
+[flake8]
+# Same line length as the black formatter; E203 conflicts with black
+max-line-length = 88
+extend-ignore = E203
+exclude = venv,.git,__pycache__

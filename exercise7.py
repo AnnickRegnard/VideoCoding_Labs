@@ -1,6 +1,6 @@
 """
-Test for Exercise 7: 
-a sample sequence is encoded with RLE and decoded back to check we recover 
+Test for Exercise 7:
+a sample sequence is encoded with RLE and decoded back to check we recover
 the original. Then the (value, count) pairs of the RLE output are used as the
 symbols of a Huffman tree, and the resulting codes are used to encode the RLE
 output into a bitstream.
@@ -10,7 +10,6 @@ https://www.geeksforgeeks.org/python/run-length-encoding-python/
 """
 
 from first_seminar import ColorTranslator, build_huffman_tree, generate_huffman_codes
-
 
 if __name__ == "__main__":
     zigzagged = [1, 1, 1, 6, 6, 4, 7, 7, 7, 7, 8, 8, 5, 3, 3, 3, 3, 3, 3]

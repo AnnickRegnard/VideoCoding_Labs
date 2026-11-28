@@ -1,8 +1,8 @@
 """
 Test for Exercise 4:
-Downscales the amazonas image to 1/8 with ColorTranslator.resize() which uses FFmpeg's default
-scaler (bicubic). Then it does it with nearest-neighbor (-sws_flags) and shows them side by side 
-for comparison.
+Downscales the amazonas image to 1/8 with ColorTranslator.resize() which uses FFmpeg's
+default scaler (bicubic). Then it does it with nearest-neighbor (-sws_flags) and shows
+them side by side for comparison.
 """
 
 import subprocess
@@ -24,7 +24,7 @@ if __name__ == "__main__":
     img_name = "amazonas.jpg"
     img_path = path / img_name
     scale = 8
-    other_flag = "neighbor"  
+    other_flag = "neighbor"
 
     translator = ColorTranslator()
 
@@ -34,8 +34,17 @@ if __name__ == "__main__":
 
     # 2. Second image with nearest-neighbor via -sws_flags
     alt_out = OUTPUT / f"image_scaled_by_{scale}_{other_flag}.jpg"
-    cmd = ["ffmpeg", "-y", "-i", str(img_path), "-sws_flags", other_flag,
-           "-vf", f"scale=iw/{scale}:ih/{scale}", str(alt_out)]
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i",
+        str(img_path),
+        "-sws_flags",
+        other_flag,
+        "-vf",
+        f"scale=iw/{scale}:ih/{scale}",
+        str(alt_out),
+    ]
     subprocess.run(cmd, check=True)
 
     # 3. Open and display both for comparison
@@ -55,9 +64,10 @@ if __name__ == "__main__":
     plt.tight_layout()
     plt.show()
 
-    '''
-    FFmpeg uses bicubic scaling by default, whereas -sws_flags neighbor uses nearest-neighbor interpolation. 
-    In the 1/8 scale comparison of amazonas.jpg, the default bicubic produces a smoother, cleaner result with 
-    less harsh pixelation, while neighbor looks noticeably blocky and pixelated with stronger aliasing across 
+    """
+    FFmpeg uses bicubic scaling by default, whereas -sws_flags neighbor uses
+    nearest-neighbor interpolation. In the 1/8 scale comparison of amazonas.jpg, the
+    default bicubic produces a smoother, cleaner result with less harsh pixelation,
+    while neighbor looks noticeably blocky and pixelated with stronger aliasing across
     the forest and river edges.
-    '''
+    """

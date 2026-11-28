@@ -5,18 +5,19 @@ import subprocess
 import heapq
 import scipy.fft
 
-
 # Standard JPEG luminance quantization table (QY)
-QY = np.array([
-            [16, 11, 10, 16, 24,  40,  51,  61],
-            [12, 12, 14, 19, 26,  58,  60,  55],
-            [14, 13, 16, 24, 40,  57,  69,  56],
-            [14, 17, 22, 29, 51,  87,  80,  62],
-            [18, 22, 37, 56, 68, 109, 103,  77],
-            [24, 35, 55, 64, 81, 104, 113,  92],
-            [49, 64, 78, 87, 103, 121, 120, 101],
-            [72, 92, 95, 98, 112, 100, 103,  99]
-        ])
+QY = np.array(
+    [
+        [16, 11, 10, 16, 24, 40, 51, 61],
+        [12, 12, 14, 19, 26, 58, 60, 55],
+        [14, 13, 16, 24, 40, 57, 69, 56],
+        [14, 17, 22, 29, 51, 87, 80, 62],
+        [18, 22, 37, 56, 68, 109, 103, 77],
+        [24, 35, 55, 64, 81, 104, 113, 92],
+        [49, 64, 78, 87, 103, 121, 120, 101],
+        [72, 92, 95, 98, 112, 100, 103, 99],
+    ]
+)
 
 
 def require_ffmpeg():
@@ -24,7 +25,8 @@ def require_ffmpeg():
     if shutil.which("ffmpeg") is None:
         raise RuntimeError(
             "FFmpeg was not found on PATH. Install it and make sure the "
-            "'ffmpeg' command works in a terminal.")
+            "'ffmpeg' command works in a terminal."
+        )
 
 
 class ColorTranslator:
@@ -33,12 +35,16 @@ class ColorTranslator:
 
     def _check_three_channels(self):
         """Raise ValueError unless self.picture is an H x W x 3 image."""
-        if self.picture is None or np.ndim(self.picture) != 3 \
-                or np.shape(self.picture)[2] != 3:
+        if (
+            self.picture is None
+            or np.ndim(self.picture) != 3
+            or np.shape(self.picture)[2] != 3
+        ):
             shape = None if self.picture is None else np.shape(self.picture)
             raise ValueError(
                 f"expected an H x W x 3 image, got shape {shape} "
-                f"(load images with Image.open(...).convert('RGB'))")
+                f"(load images with Image.open(...).convert('RGB'))"
+            )
 
     def rgb_to_yuv(self):
         """Convert RGB to YUV using BT.601 coefficients."""
@@ -75,8 +81,15 @@ class ColorTranslator:
         require_ffmpeg()
         out = os.path.join(exit_path, f"image_scaled_by_{scale}.jpg")
         # Argument list (no shell): paths with spaces stay one argument
-        cmd = ["ffmpeg", "-y", "-i", str(img_path),
-               "-vf", f"scale=iw/{scale}:ih/{scale}", out]
+        cmd = [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(img_path),
+            "-vf",
+            f"scale=iw/{scale}:ih/{scale}",
+            out,
+        ]
         subprocess.run(cmd, check=True)
 
     def zigzag(self, matrix):
@@ -89,7 +102,7 @@ class ColorTranslator:
                 if s % 2 == 0:
                     solution[s].insert(0, matrix[i][j])  # upward diagonal
                 else:
-                    solution[s].append(matrix[i][j])     # downward diagonal
+                    solution[s].append(matrix[i][j])  # downward diagonal
 
         # Join all the diagonals into one list of 64 values
         result = []
@@ -145,7 +158,8 @@ class ColorTranslator:
         if len(rle) % 2 != 0:
             raise ValueError(
                 f"RLE data must have an even length (value, count pairs), "
-                f"got {len(rle)} items")
+                f"got {len(rle)} items"
+            )
         decoded = []
         for i in range(1, len(rle), 2):
             value = rle[i - 1]
@@ -164,7 +178,7 @@ class ColorTranslator:
         freq = np.array(list(counts.values()))
         return values, freq
 
-   
+
 # Class that encodes and decodes an 8x8 block with the DCT and its inverse:
 # Quantization and dequantization is also added.
 class DCTQuantization:
@@ -192,16 +206,15 @@ class DCTQuantization:
     def DCT(self):
         """Forward DCT-II on 8x8 block with JPEG level shift (-128)."""
         if self.matrix.shape != (8, 8):
-            raise ValueError(
-                f"DCT expects an 8x8 block, got shape {self.matrix.shape}")
+            raise ValueError(f"DCT expects an 8x8 block, got shape {self.matrix.shape}")
         block = self.matrix.astype(float) - 128.0
         # Separable 2-D DCT: transform the columns (C @ block), then the rows
         # (@ C.T). Same result as the 4 nested sums, ~100x faster.
         return _DCT_MATRIX @ block @ _DCT_MATRIX.T
-    
+
     def inv_DCT(self, dct):
         """Inverse DCT using SciPy's orthonormal IDCT, then add back 128."""
-        return scipy.fft.idctn(dct, norm='ortho') + 128.0
+        return scipy.fft.idctn(dct, norm="ortho") + 128.0
 
     @staticmethod
     def _scaled_q_table(qual_factor):
@@ -209,7 +222,8 @@ class DCTQuantization:
         quantization and dequantize)."""
         if not 1 <= qual_factor <= 100:
             raise ValueError(
-                f"quality factor must be in the range 1-100, got {qual_factor}")
+                f"quality factor must be in the range 1-100, got {qual_factor}"
+            )
         if qual_factor < 50:
             S = 5000 / qual_factor
         else:
@@ -234,6 +248,7 @@ _DCT_MATRIX = DCTQuantization._dct_matrix(8)
 # taken from https://www.geeksforgeeks.org/dsa/huffman-coding-in-python/
 class Node:
     """Huffman tree node."""
+
     def __init__(self, symbol=None, frequency=None):
         self.symbol = symbol
         self.frequency = frequency
@@ -242,6 +257,7 @@ class Node:
 
     def __lt__(self, other):
         return self.frequency < other.frequency
+
 
 def build_huffman_tree(chars, freq):
     """Build Huffman tree from symbols and frequencies using min-heap.
@@ -263,14 +279,14 @@ def build_huffman_tree(chars, freq):
 
     return pq[0]
 
+
 def generate_huffman_codes(node, code="", huffman_codes=None):
     """Traverse Huffman tree to generate prefix-free codes for each symbol."""
     if huffman_codes is None:
         huffman_codes = {}
     # A tree with a single symbol is just a leaf: give it the code '0',
     # otherwise its code would be '' and the bitstream could not be decoded.
-    if node is not None and code == "" and node.left is None \
-            and node.right is None:
+    if node is not None and code == "" and node.left is None and node.right is None:
         huffman_codes[node.symbol] = "0"
         return huffman_codes
     if node is not None:
