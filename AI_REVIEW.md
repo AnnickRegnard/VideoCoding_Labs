@@ -11,6 +11,8 @@
 | Working branch | `ai-review` |
 | Scope | `first_seminar.py` (classes `ColorTranslator`, `DCTQuantization`, `Node`; functions `build_huffman_tree`, `generate_huffman_codes`) and the exercise scripts `exercise2.py` – `exercise9.py`. Exercises 1–9 were written by the student without AI. `README.md`, `requirements.txt` and `images/` are not reviewed as code. |
 
+The accept/reject decisions were discussed with a second AI assistant (Claude, chat) and then checked by me against the code.
+
 ## 2. Prompts used
 
 ### Prompt 1
@@ -73,6 +75,56 @@ For EACH failing test, do NOT fix anything. Write:
 - evidence for both hypotheses: (A) a bug in the student's code, or (B) a wrong test (wrong expected value, unrealistic tolerance, misread specification), or (C) the environment,
 - which hypothesis you think is more likely, and why.
 Leave a "Verdict (student): TODO" line under each failure. Commit.
+```
+
+### Prompt 5
+
+```text
+These are my decisions. Copy my reasons VERBATIM into the section 4 table and do not add any of your own:
+
+- S1: ACCEPTED — This is a real bug: with more than 64 values the loop never ends, and it changes the caller's list as a side effect. A precomputed zigzag index order with a length check is simpler and always ends.
+- S2: ACCEPTED — An empty input is a valid edge case, and an encoder should return an empty list instead of crashing.
+- S3: ACCEPTED — Silently dropping an odd trailing element hides corrupted data. Raising a ValueError on odd length and casting counts with int() makes the decoder robust.
+- S4: PARTIALLY ACCEPTED — Exercise 7 asks for generic RLE of a series of values, and Exercise 8 depends on its current interface, so I keep the implementation. I only add a comment explaining that real JPEG uses (zero-run, value) pairs plus an EOB symbol.
+- S5: ACCEPTED — The slides define the quality factor as 1-100. Q=0 crashes with ZeroDivisionError and out-of-range values silently act like Q=100, so I raise a ValueError outside 1-100.
+- S6: REJECTED — The assignment does not require bit-exact libjpeg tables. The differences are rounding of individual table entries with a negligible effect on PSNR. Matching libjpeg would not make the Exercise 8 comparison fairer either, because FFmpeg's -q:v does not use the IJG 1-100 quality scale.
+- S7: ACCEPTED — The AI is right: the main cause of the round-trip error is storing YUV as uint8 and the studio range (Y uses 220 levels instead of 256), which maps several RGB values to the same YUV value. Coefficient rounding is secondary. I rewrite the comment myself.
+- S8: ACCEPTED — PNGs with an alpha channel or in grayscale would break the colour methods. Adding .convert("RGB") when loading and a shape check is cheap and prevents confusing errors.
+- S9: ACCEPTED — About 100 s per quality factor makes Exercise 8 impractical. C @ X @ C.T is still my own DCT, because I build the DCT matrix C myself from the DCT-II formula, so it keeps the "write it yourself" extra points. I keep the matrix construction commented so the formula stays visible.
+- S10: ACCEPTED — Real images are not always multiples of 8. Padding by edge replication (as JPEG does) and cropping after decoding is the correct behaviour.
+- S11: ACCEPTED — A block with only one symbol (for example all zeros) is common after quantization, and an empty code '' cannot be decoded. I give a single symbol the code '0' and handle empty input.
+- S12: REJECTED — An infinite PSNR for identical images is mathematically correct, and the RuntimeWarning is harmless. It never happens in Exercise 8 because the compression is lossy, so extra code adds nothing.
+- S13: REJECTED — The slides explicitly allow reporting the compressed size as "RLE symbols or bytes", and Huffman is only a bonus. I state the units clearly in the report so the comparison with FFmpeg's bytes is not misread.
+- S14: ACCEPTED — The bonus asks for "Huffman coding of the RLE output". Coding the raw sequence does not follow the specification and makes the RLE step pointless in the bitstream.
+- S15: ACCEPTED — Exercise 9 requires both files at the same size. Comparing a JPEG2000 that is half the size is a methodological error, so I tune compression_level until the sizes match.
+- S16: PARTIALLY ACCEPTED — I keep the encode/decode names because they match the slide's wording ("encodes and decodes with the DWT") and the DCT class. The transform itself is what the exercise asks for, not compression. I accept cropping the reconstruction for odd sizes, since it must have the original shape.
+- S17: ACCEPTED — Paths with spaces are common on Windows, and shell=True with f-strings breaks on them (and allows shell injection). Argument lists are the correct way to call FFmpeg from subprocess.
+- S18: ACCEPTED — Silent failures are dangerous: if FFmpeg fails, ffmpeg_metric returns None and the report would contain wrong results without any error. check=True and an explicit check that FFmpeg is installed make failures visible.
+- S19: ACCEPTED — Inputs and generated outputs should be separate, and the slides warn against uploading large files. Regenerable outputs go to a git-ignored output/ folder, and only the screenshots required for the delivery are kept in the repo.
+- S20: ACCEPTED — The slides say PEP8 is a plus. I apply the formatter in one separate commit at the end so the functional changes stay easy to review in the history.
+- S21: PARTIALLY ACCEPTED — Class names like DCT and MiniJPEG are PEP8-compliant (CapWords, with acronyms in capitals), so I keep them. Methods must be snake_case, so I rename RLE/RLE_decoder to rle_encode/rle_decode and update every caller and test.
+- S22: ACCEPTED — Without a __main__ guard, importing a script runs it, including FFmpeg calls. Moving the explanations into real module docstrings is also cheap and correct.
+- S23: REJECTED — exercise5.py is a demo script meant to print and show the result. Correctness checks belong in the pytest suite, which now covers zigzag and inverse_zigzag.
+- S24: ACCEPTED — Truncating with astype(int) instead of rounding is a real error in quantization (JPEG rounds to the nearest integer). The f-strings without placeholders and the unused variable are trivial clean-ups.
+- S25: ACCEPTED — Importing scipy.fft explicitly is clearer and does not depend on the SciPy version loading submodules on demand.
+- S26: ACCEPTED — Extracting the quality scaling into one helper removes duplicated code, and the S5 validation then lives in a single place.
+- S27: PARTIALLY ACCEPTED — Paths relative to the working directory break when the scripts are run from another folder, so I build them from Path(__file__). I keep the fixed crop in Exercise 9 because it is deliberate: it zooms into the region where blocking and ringing are visible for the screenshots.
+- S28: ACCEPTED — Reproducibility: anyone grading the repo must be able to run it. I pin the dependency versions and document the FFmpeg version and how to run each exercise in the README.
+- S29: ACCEPTED — The slides ask not to upload large files. I remove the regenerable .yuv files from the repo and git-ignore them and .vs/. I do not rewrite the git history, because the history is part of the evaluation.
+
+Test failures (section 6). Copy each verdict VERBATIM under the matching "Verdict (student)" line:
+- F1 (resize with spaces in path): MY FAULT — The AI's diagnosis is correct: the input path is not quoted, and running the command by hand confirmed it. This is the same bug as S17 and is fixed by switching to argument lists.
+- F2 (inverse_zigzag modifies its input): MY FAULT — I do not accept the AI's option of documenting the behaviour to turn it into a wrong test. A function that silently empties the caller's list is a hidden side effect, not a feature. It is fixed by S1, which no longer uses pop(0).
+- F3 (inverse_zigzag with 65 values): MY FAULT — The infinite loop is a real bug in my code, and the timing evidence rules out the environment. It is fixed by S1 (precomputed order plus a length check).
+- F4 (RLE round trip on empty input): MY FAULT — Even if no exercise calls it with an empty list, a general-purpose encoder must not crash on a valid input. It is fixed by S2.
+- F5a (Q = -5): MY FAULT — A negative quality behaving like the best quality is wrong under any convention. It is fixed by S5.
+- F5b (Q = 101, 150): MY FAULT — I reject the AI's verdict that the test is wrong. In S5 I decided that values outside the 1-100 range given in the slides must raise a ValueError instead of being clamped, and the test checks exactly that. The AI's libjpeg argument is also inconsistent: libjpeg clamps Q <= 0 to 1 too, yet the AI blamed my code for Q = -5. Raising an error and clamping are both valid designs; I chose raising, and the code must follow it. It is fixed by S5.
+- F6 (Huffman single symbol): MY FAULT — The behaviour comes from the GeeksforGeeks code I cited, but copying is only allowed if I understand it, so the bug is my responsibility. An empty code cannot be decoded. It is fixed by S11.
+Summary for section 6: all failing tests were caused by my code, none by the AI's tests. The AI-generated tests found real edge-case bugs, but I rejected one of the AI's own verdicts (F5b).
+
+Now apply ONLY the accepted suggestions (including the accepted part of the partially accepted ones). Do NOT modify any test: none of the failures was the AI's fault. The only exception is S21, where you update the method names in the tests and nothing else. Make one commit per suggestion, with the ID in the message (e.g. "S3: validate RLE_decoder input"). Apply S20 (formatter) last. For S21, update every caller and test in the same commit. Then run python -m pytest -v again and add the new result to section 6 next to the first run (before/after), showing which suggestion fixed each failure F1-F6. If any test still fails, do NOT fix it: report it to me. Finally, list the commits in section 7.
+
+Also add this sentence to section 1: "The accept/reject decisions were discussed with a second AI assistant (Claude, chat) and then checked by me against the code."
 ```
 
 ## 3. Code review (AI output)
@@ -298,35 +350,35 @@ These were verified and need no change. They are listed so the suggestions below
 
 | ID | Suggestion | File/line | Accepted/Rejected | Why |
 |---|---|---|---|---|
-| S1 | `inverse_zigzag`: never-ending loop with >64 values, empties the caller's list, rejects numpy arrays; rewrite with a precomputed index order + length check | `first_seminar.py` L75–94 | TODO (student) | TODO (student) |
-| S2 | `RLE([])` raises `IndexError`; return `[]` | `first_seminar.py` L96–109 | TODO (student) | TODO (student) |
-| S3 | `RLE_decoder`: drops odd trailing element silently, fails on float counts; validate and use `int(count)` | `first_seminar.py` L111–118 | TODO (student) | TODO (student) |
-| S4 | RLE differs from JPEG's (zero-run, value) + EOB; add variant or document | `first_seminar.py` L96–109 | TODO (student) | TODO (student) |
-| S5 | Validate quality factor 1–100 (Q=0 → `ZeroDivisionError`, Q<0/Q>100 silently behave like Q=100) | `first_seminar.py` L157–175 | TODO (student) | TODO (student) |
-| S6 | Q-table scaling differs from libjpeg integer formula for 41 Q values; use integer formula or document | `first_seminar.py` L159–164 | TODO (student) | TODO (student) |
-| S7 | Round-trip comment: main cause is uint8 YUV + studio range (256→220 levels), not coefficient rounding | `exercise2.py` L55–58 | TODO (student) | TODO (student) |
-| S8 | Colour methods assume H×W×3; add `.convert("RGB")` in scripts + shape check | `first_seminar.py` L24–42; `exercise2.py` L14; `exercise3.py` L35 | TODO (student) | TODO (student) |
-| S9 | Loop DCT is about 130× slower than SciPy (about 100 s per QF in Ex. 8); vectorise as `C @ X @ C.T` | `first_seminar.py` L138–151 | TODO (student) | TODO (student) |
-| S10 | `DCT`/`MiniJPEG` crash on non-multiple-of-8 sizes; pad and crop | `first_seminar.py` L140–147; `exercise8.py` L16–22 | TODO (student) | TODO (student) |
-| S11 | Huffman: single symbol gets empty code `''`, empty input crashes | `first_seminar.py` L191–215 | TODO (student) | TODO (student) |
-| S12 | `psnr`: handle identical images explicitly (currently `inf` + RuntimeWarning) | `exercise8.py` L46–48 | TODO (student) | TODO (student) |
-| S13 | Size comparison uses RLE pairs vs bytes; measure actual Huffman bits | `exercise8.py` L28, L84–88 | TODO (student) | TODO (student) |
-| S14 | Huffman codes the raw sequence, not the RLE output, so RLE has no effect on the bitstream | `exercise7.py` L27–40 | TODO (student) | TODO (student) |
-| S15 | JPEG2000 file is about half the JPEG size (80 KB vs 157 KB), not equal; tune `compression_level` | `exercise9.py` L73–79 | TODO (student) | TODO (student) |
-| S16 | `DWT.encode/decode` do no compression; output shape grows for odd sizes; rename/crop | `exercise9.py` L9–21 | TODO (student) | TODO (student) |
-| S17 | FFmpeg via `shell=True` f-strings with unquoted paths (fails with spaces); use argument lists | `first_seminar.py` L54; `exercise4.py` L28–32; `exercise8.py` L68; `exercise9.py` L26, L71, L75–76 | TODO (student) | TODO (student) |
-| S18 | Missing `check=True` / FFmpeg-not-installed check; `ffmpeg_metric` silently returns `None` | `exercise8.py` L68; `exercise9.py` L27–31, L71, L75 | TODO (student) | TODO (student) |
-| S19 | Outputs overwritten with `-y` into `images/`, not git-ignored; use an `output/` folder | `first_seminar.py` L54; `exercise4.py`; `exercise8.py`; `exercise9.py` | TODO (student) | TODO (student) |
-| S20 | 108 flake8 issues (44 E501, 27 W291, …); run a formatter | all `.py` files | TODO (student) | TODO (student) |
-| S21 | Class structure / non-snake_case names (`RLE`, `DCT`, `MiniJPEG`, …) | `first_seminar.py`; `exercise8.py` L9 | TODO (student) | TODO (student) |
-| S22 | No `__main__` guard in Ex. 2–7; explanatory strings are not real module docstrings | `exercise2.py`–`exercise7.py` | TODO (student) | TODO (student) |
-| S23 | `exercise5.py` never asserts the zigzag/inverse results | `exercise5.py` L24–30 | TODO (student) | TODO (student) |
-| S24 | `astype(int)` truncates instead of rounding; f-strings without placeholders; unused `rle_decoder` | `exercise6.py` L46–50; `exercise7.py` L21–22 | TODO (student) | TODO (student) |
-| S25 | `import scipy` + `scipy.fft` relies on SciPy loading submodules on demand; import `scipy.fft` explicitly | `first_seminar.py` L4, L155 | TODO (student) | TODO (student) |
-| S26 | Duplicated Q-scaling code; extract a helper | `first_seminar.py` L159–174 | TODO (student) | TODO (student) |
-| S27 | Hard-coded relative `images/` paths and fixed crop; use `Path(__file__)` | all scripts; `exercise9.py` L85 | TODO (student) | TODO (student) |
-| S28 | Unpinned `requirements.txt`, FFmpeg not documented, no run instructions | `requirements.txt`; `README.md` | TODO (student) | TODO (student) |
-| S29 | About 34 MB of binaries (`.yuv` can be regenerated); `.vs/` not git-ignored | `images/`; `.gitignore` | TODO (student) | TODO (student) |
+| S1 | `inverse_zigzag`: never-ending loop with >64 values, empties the caller's list, rejects numpy arrays; rewrite with a precomputed index order + length check | `first_seminar.py` L75–94 | ACCEPTED | This is a real bug: with more than 64 values the loop never ends, and it changes the caller's list as a side effect. A precomputed zigzag index order with a length check is simpler and always ends. |
+| S2 | `RLE([])` raises `IndexError`; return `[]` | `first_seminar.py` L96–109 | ACCEPTED | An empty input is a valid edge case, and an encoder should return an empty list instead of crashing. |
+| S3 | `RLE_decoder`: drops odd trailing element silently, fails on float counts; validate and use `int(count)` | `first_seminar.py` L111–118 | ACCEPTED | Silently dropping an odd trailing element hides corrupted data. Raising a ValueError on odd length and casting counts with int() makes the decoder robust. |
+| S4 | RLE differs from JPEG's (zero-run, value) + EOB; add variant or document | `first_seminar.py` L96–109 | PARTIALLY ACCEPTED | Exercise 7 asks for generic RLE of a series of values, and Exercise 8 depends on its current interface, so I keep the implementation. I only add a comment explaining that real JPEG uses (zero-run, value) pairs plus an EOB symbol. |
+| S5 | Validate quality factor 1–100 (Q=0 → `ZeroDivisionError`, Q<0/Q>100 silently behave like Q=100) | `first_seminar.py` L157–175 | ACCEPTED | The slides define the quality factor as 1-100. Q=0 crashes with ZeroDivisionError and out-of-range values silently act like Q=100, so I raise a ValueError outside 1-100. |
+| S6 | Q-table scaling differs from libjpeg integer formula for 41 Q values; use integer formula or document | `first_seminar.py` L159–164 | REJECTED | The assignment does not require bit-exact libjpeg tables. The differences are rounding of individual table entries with a negligible effect on PSNR. Matching libjpeg would not make the Exercise 8 comparison fairer either, because FFmpeg's -q:v does not use the IJG 1-100 quality scale. |
+| S7 | Round-trip comment: main cause is uint8 YUV + studio range (256→220 levels), not coefficient rounding | `exercise2.py` L55–58 | ACCEPTED | The AI is right: the main cause of the round-trip error is storing YUV as uint8 and the studio range (Y uses 220 levels instead of 256), which maps several RGB values to the same YUV value. Coefficient rounding is secondary. I rewrite the comment myself. |
+| S8 | Colour methods assume H×W×3; add `.convert("RGB")` in scripts + shape check | `first_seminar.py` L24–42; `exercise2.py` L14; `exercise3.py` L35 | ACCEPTED | PNGs with an alpha channel or in grayscale would break the colour methods. Adding .convert("RGB") when loading and a shape check is cheap and prevents confusing errors. |
+| S9 | Loop DCT is about 130× slower than SciPy (about 100 s per QF in Ex. 8); vectorise as `C @ X @ C.T` | `first_seminar.py` L138–151 | ACCEPTED | About 100 s per quality factor makes Exercise 8 impractical. C @ X @ C.T is still my own DCT, because I build the DCT matrix C myself from the DCT-II formula, so it keeps the "write it yourself" extra points. I keep the matrix construction commented so the formula stays visible. |
+| S10 | `DCT`/`MiniJPEG` crash on non-multiple-of-8 sizes; pad and crop | `first_seminar.py` L140–147; `exercise8.py` L16–22 | ACCEPTED | Real images are not always multiples of 8. Padding by edge replication (as JPEG does) and cropping after decoding is the correct behaviour. |
+| S11 | Huffman: single symbol gets empty code `''`, empty input crashes | `first_seminar.py` L191–215 | ACCEPTED | A block with only one symbol (for example all zeros) is common after quantization, and an empty code '' cannot be decoded. I give a single symbol the code '0' and handle empty input. |
+| S12 | `psnr`: handle identical images explicitly (currently `inf` + RuntimeWarning) | `exercise8.py` L46–48 | REJECTED | An infinite PSNR for identical images is mathematically correct, and the RuntimeWarning is harmless. It never happens in Exercise 8 because the compression is lossy, so extra code adds nothing. |
+| S13 | Size comparison uses RLE pairs vs bytes; measure actual Huffman bits | `exercise8.py` L28, L84–88 | REJECTED | The slides explicitly allow reporting the compressed size as "RLE symbols or bytes", and Huffman is only a bonus. I state the units clearly in the report so the comparison with FFmpeg's bytes is not misread. |
+| S14 | Huffman codes the raw sequence, not the RLE output, so RLE has no effect on the bitstream | `exercise7.py` L27–40 | ACCEPTED | The bonus asks for "Huffman coding of the RLE output". Coding the raw sequence does not follow the specification and makes the RLE step pointless in the bitstream. |
+| S15 | JPEG2000 file is about half the JPEG size (80 KB vs 157 KB), not equal; tune `compression_level` | `exercise9.py` L73–79 | ACCEPTED | Exercise 9 requires both files at the same size. Comparing a JPEG2000 that is half the size is a methodological error, so I tune compression_level until the sizes match. |
+| S16 | `DWT.encode/decode` do no compression; output shape grows for odd sizes; rename/crop | `exercise9.py` L9–21 | PARTIALLY ACCEPTED | I keep the encode/decode names because they match the slide's wording ("encodes and decodes with the DWT") and the DCT class. The transform itself is what the exercise asks for, not compression. I accept cropping the reconstruction for odd sizes, since it must have the original shape. |
+| S17 | FFmpeg via `shell=True` f-strings with unquoted paths (fails with spaces); use argument lists | `first_seminar.py` L54; `exercise4.py` L28–32; `exercise8.py` L68; `exercise9.py` L26, L71, L75–76 | ACCEPTED | Paths with spaces are common on Windows, and shell=True with f-strings breaks on them (and allows shell injection). Argument lists are the correct way to call FFmpeg from subprocess. |
+| S18 | Missing `check=True` / FFmpeg-not-installed check; `ffmpeg_metric` silently returns `None` | `exercise8.py` L68; `exercise9.py` L27–31, L71, L75 | ACCEPTED | Silent failures are dangerous: if FFmpeg fails, ffmpeg_metric returns None and the report would contain wrong results without any error. check=True and an explicit check that FFmpeg is installed make failures visible. |
+| S19 | Outputs overwritten with `-y` into `images/`, not git-ignored; use an `output/` folder | `first_seminar.py` L54; `exercise4.py`; `exercise8.py`; `exercise9.py` | ACCEPTED | Inputs and generated outputs should be separate, and the slides warn against uploading large files. Regenerable outputs go to a git-ignored output/ folder, and only the screenshots required for the delivery are kept in the repo. |
+| S20 | 108 flake8 issues (44 E501, 27 W291, …); run a formatter | all `.py` files | ACCEPTED | The slides say PEP8 is a plus. I apply the formatter in one separate commit at the end so the functional changes stay easy to review in the history. |
+| S21 | Class structure / non-snake_case names (`RLE`, `DCT`, `MiniJPEG`, …) | `first_seminar.py`; `exercise8.py` L9 | PARTIALLY ACCEPTED | Class names like DCT and MiniJPEG are PEP8-compliant (CapWords, with acronyms in capitals), so I keep them. Methods must be snake_case, so I rename RLE/RLE_decoder to rle_encode/rle_decode and update every caller and test. |
+| S22 | No `__main__` guard in Ex. 2–7; explanatory strings are not real module docstrings | `exercise2.py`–`exercise7.py` | ACCEPTED | Without a __main__ guard, importing a script runs it, including FFmpeg calls. Moving the explanations into real module docstrings is also cheap and correct. |
+| S23 | `exercise5.py` never asserts the zigzag/inverse results | `exercise5.py` L24–30 | REJECTED | exercise5.py is a demo script meant to print and show the result. Correctness checks belong in the pytest suite, which now covers zigzag and inverse_zigzag. |
+| S24 | `astype(int)` truncates instead of rounding; f-strings without placeholders; unused `rle_decoder` | `exercise6.py` L46–50; `exercise7.py` L21–22 | ACCEPTED | Truncating with astype(int) instead of rounding is a real error in quantization (JPEG rounds to the nearest integer). The f-strings without placeholders and the unused variable are trivial clean-ups. |
+| S25 | `import scipy` + `scipy.fft` relies on SciPy loading submodules on demand; import `scipy.fft` explicitly | `first_seminar.py` L4, L155 | ACCEPTED | Importing scipy.fft explicitly is clearer and does not depend on the SciPy version loading submodules on demand. |
+| S26 | Duplicated Q-scaling code; extract a helper | `first_seminar.py` L159–174 | ACCEPTED | Extracting the quality scaling into one helper removes duplicated code, and the S5 validation then lives in a single place. |
+| S27 | Hard-coded relative `images/` paths and fixed crop; use `Path(__file__)` | all scripts; `exercise9.py` L85 | PARTIALLY ACCEPTED | Paths relative to the working directory break when the scripts are run from another folder, so I build them from Path(__file__). I keep the fixed crop in Exercise 9 because it is deliberate: it zooms into the region where blocking and ringing are visible for the screenshots. |
+| S28 | Unpinned `requirements.txt`, FFmpeg not documented, no run instructions | `requirements.txt`; `README.md` | ACCEPTED | Reproducibility: anyone grading the repo must be able to run it. I pin the dependency versions and document the FFmpeg version and how to run each exercise in the README. |
+| S29 | About 34 MB of binaries (`.yuv` can be regenerated); `.vs/` not git-ignored | `images/`; `.gitignore` | ACCEPTED | The slides ask not to upload large files. I remove the regenerable .yuv files from the repo and git-ignore them and .vs/. I do not rewrite the git history, because the history is part of the evaluation. |
 
 ## 5. Unit tests
 
@@ -447,7 +499,7 @@ These tests were written by the same AI that wrote the review. Each failure matc
   - The failure is not Windows-specific. On Linux/macOS `/bin/sh` splits unquoted arguments the same way.
 - **More likely: (A).** The failure comes directly from the missing quotes around one path, and adding them fixes it. Whether spaces in paths should be supported at all is a scope question, which is where (B) has some weight.
 
-Verdict (student): TODO
+Verdict (student): MY FAULT — The AI's diagnosis is correct: the input path is not quoted, and running the command by hand confirmed it. This is the same bug as S17 and is fixed by switching to argument lists.
 
 #### F2 – `test_color_translator.py::test_inverse_zigzag_does_not_modify_its_input`
 
@@ -463,7 +515,7 @@ Verdict (student): TODO
 - **(C) Environment:** No influence. This is pure Python list behaviour.
 - **More likely: (A), with low severity.** The side effect is real and not documented, but the output is correct. If the student considers changing the input acceptable, documenting it in the docstring would turn this into (B).
 
-Verdict (student): TODO
+Verdict (student): MY FAULT — I do not accept the AI's option of documenting the behaviour to turn it into a wrong test. A function that silently empties the caller's list is a hidden side effect, not a feature. It is fixed by S1, which no longer uses pop(0).
 
 #### F3 – `test_color_translator.py::test_inverse_zigzag_terminates_on_wrong_length`
 
@@ -479,7 +531,7 @@ Verdict (student): TODO
 - **(C) Environment:** A very slow or overloaded machine could in theory need more than 20 s just to start Python. Measured: 0.12 s, so this is ruled out here.
 - **More likely: (A).** Hanging forever on bad input is a defect, even though correct inputs never trigger it. The fix is to check the input length, or to stop after the last diagonal.
 
-Verdict (student): TODO
+Verdict (student): MY FAULT — The infinite loop is a real bug in my code, and the timing evidence rules out the environment. It is fixed by S1 (precomputed order plus a length check).
 
 #### F4 – `test_color_translator.py::test_rle_decode_of_encode_is_identity[empty]`
 
@@ -494,7 +546,7 @@ Verdict (student): TODO
 - **(C) Environment:** None; a pure Python index error.
 - **More likely: (A).** It is a real crash on a valid, if unusual, input of a general-purpose function, and the expected result is not ambiguous. It has no effect on the exercise results.
 
-Verdict (student): TODO
+Verdict (student): MY FAULT — Even if no exercise calls it with an empty list, a general-purpose encoder must not crash on a valid input. It is fixed by S2.
 
 #### F5 – `test_dct_quantization.py::test_quantization_rejects_quality_outside_1_to_100[-5]`, `[101]`, `[150]` (3 cases, same test)
 
@@ -515,7 +567,9 @@ Verdict (student): TODO
   - **Q = −5: (A).** Under either convention (raise or clamp), the result should not be best quality.
   - A better test would check behaviour: Q > 100 acts like Q = 100, and Q < 1 acts like Q = 1 or raises.
 
-Verdict (student): TODO
+Verdict (student), F5a (Q = -5): MY FAULT — A negative quality behaving like the best quality is wrong under any convention. It is fixed by S5.
+
+Verdict (student), F5b (Q = 101, 150): MY FAULT — I reject the AI's verdict that the test is wrong. In S5 I decided that values outside the 1-100 range given in the slides must raise a ValueError instead of being clamped, and the test checks exactly that. The AI's libjpeg argument is also inconsistent: libjpeg clamps Q <= 0 to 1 too, yet the AI blamed my code for Q = -5. Raising an error and clamping are both valid designs; I chose raising, and the code must follow it. It is fixed by S5.
 
 #### F6 – `test_huffman.py::test_single_symbol_gets_a_non_empty_code`
 
@@ -531,7 +585,7 @@ Verdict (student): TODO
 - **(C) Environment:** None.
 - **More likely: (A).** The code really cannot encode a one-symbol input in a decodable way, and that input is realistic. The impact on the submitted exercises is nil, and the bug comes from the cited source, not from the student's own logic.
 
-Verdict (student): TODO
+Verdict (student): MY FAULT — The behaviour comes from the GeeksforGeeks code I cited, but copying is only allowed if I understand it, so the bug is my responsibility. An empty code cannot be decoded. It is fixed by S11.
 
 ### 6.3 Summary of the AI's assessment
 
@@ -546,6 +600,8 @@ Verdict (student): TODO
 | F6 | `test_single_symbol_gets_a_non_empty_code` | A (comes from the cited source, no effect on exercises) | S11 |
 
 No failure was attributed to the environment (C).
+
+**Student's summary:** all failing tests were caused by my code, none by the AI's tests. The AI-generated tests found real edge-case bugs, but I rejected one of the AI's own verdicts (F5b).
 
 ## 7. Changes applied (commit list)
 
