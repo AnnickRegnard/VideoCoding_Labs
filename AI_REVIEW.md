@@ -63,6 +63,18 @@ Write pytest unit tests covering EVERY class and EVERY public method in the repo
 Fill in section 5 of AI_REVIEW.md with a table (test file | class/method | what is checked) and the command to run the tests. Commit.
 ```
 
+### Prompt 4
+
+```text
+Run: python -m pytest -v
+Paste the summary (passed/failed/skipped) into section 6 of AI_REVIEW.md, with the date and commit hash.
+For EACH failing test, do NOT fix anything. Write:
+- the test name and the assertion error,
+- evidence for both hypotheses: (A) a bug in the student's code, or (B) a wrong test (wrong expected value, unrealistic tolerance, misread specification), or (C) the environment,
+- which hypothesis you think is more likely, and why.
+Leave a "Verdict (student): TODO" line under each failure. Commit.
+```
+
 ## 3. Code review (AI output)
 
 > Everything in this section was written by the AI. It describes the code at commit `3038305`. No repository file was changed during the review.
@@ -385,7 +397,155 @@ Environment used when the tests were written: Python 3.15.2, pytest 9.2.0, numpy
 
 ## 6. Test results and failures: whose fault?
 
-_Pending._
+> The analysis below was written by the AI (prompt 4). Nothing was fixed. The verdicts are left to the student.
+
+### 6.1 Run summary
+
+| Item | Value |
+|---|---|
+| Date | 2026-11-28 |
+| Commit tested | `535eeb72ac79f849eae503778eea36133ac38f03` (branch `ai-review`) |
+| Command | `python -m pytest -v`, from the repo root |
+| Interpreter | Run as `venv\Scripts\python.exe -m pytest -v`. On this machine plain `python` is only the Microsoft Store alias ("Python was not found"). The venv interpreter is the one the project uses. |
+| Platform | Windows 11, Python 3.15.2, pytest 9.2.0, pluggy 1.7.0, FFmpeg 9.0.2 on PATH |
+| **Result** | **106 collected – 98 passed, 8 failed, 0 skipped** in 23.30 s |
+
+No tests were skipped because FFmpeg was found. All random inputs use fixed seeds, so the result is deterministic. The first run, just after the tests were written, gave the same 8 failures.
+
+Failed tests:
+
+```
+FAILED tests/test_color_translator.py::test_resize_works_with_spaces_in_path
+FAILED tests/test_color_translator.py::test_inverse_zigzag_does_not_modify_its_input
+FAILED tests/test_color_translator.py::test_inverse_zigzag_terminates_on_wrong_length
+FAILED tests/test_color_translator.py::test_rle_decode_of_encode_is_identity[empty]
+FAILED tests/test_dct_quantization.py::test_quantization_rejects_quality_outside_1_to_100[-5]
+FAILED tests/test_dct_quantization.py::test_quantization_rejects_quality_outside_1_to_100[101]
+FAILED tests/test_dct_quantization.py::test_quantization_rejects_quality_outside_1_to_100[150]
+FAILED tests/test_huffman.py::test_single_symbol_gets_a_non_empty_code
+```
+
+Hypotheses: **(A)** a bug in the student's code, **(B)** a wrong test (wrong expected value, unrealistic tolerance, misread specification), **(C)** the environment.
+
+These tests were written by the same AI that wrote the review. Each failure matches a review suggestion (S1, S2, S5, S11, S17). That means the tests were written with these problems already in mind. They are not independent evidence that the problems matter.
+
+### 6.2 Failure analysis
+
+#### F1 – `test_color_translator.py::test_resize_works_with_spaces_in_path`
+
+- **Error:** `subprocess.CalledProcessError: Command 'ffmpeg -y -i C:\...\folder with spaces\my input.png -vf "scale=iw/2:ih/2" "C:\...\folder with spaces/image_scaled_by_2.jpg"' returned non-zero exit status 4294967294.` It is raised at `first_seminar.py:55` (`resize`).
+- **(A) Student's code:**
+  - In the command string (L54), the output path is in quotes but `{img_path}` is not.
+  - So the shell splits `C:\...\folder with spaces\my input.png` into several arguments, and FFmpeg tries to open `C:\...\folder` as the input.
+  - Running the same command separately gave the same exit code (4294967294 = −2, "No such file or directory"). FFmpeg printed `Error opening input files: No such file or directory`.
+  - The only change needed to make it succeed (exit code 0) was putting quotes around the input path.
+- **(B) Wrong test:**
+  - The assignment never says paths may contain spaces. The repo's own paths (`images/amazonas.jpg`) have none, so the test checks a requirement the student was never given.
+  - The test itself is otherwise correct: the expected output size (32→16) and the file name follow the method's own naming rule.
+- **(C) Environment:**
+  - FFmpeg is installed and works; `test_resize_divides_dimensions_by_scale`, the same call without spaces, passes.
+  - The failure is not Windows-specific. On Linux/macOS `/bin/sh` splits unquoted arguments the same way.
+- **More likely: (A).** The failure comes directly from the missing quotes around one path, and adding them fixes it. Whether spaces in paths should be supported at all is a scope question, which is where (B) has some weight.
+
+Verdict (student): TODO
+
+#### F2 – `test_color_translator.py::test_inverse_zigzag_does_not_modify_its_input`
+
+- **Error:** `AssertionError: assert [] == [0, 1, 2, 3, 4, 5, ...]`. After the call, the caller's list is empty.
+- **(A) Student's code:**
+  - `inverse_zigzag` reads values with `zigzag.pop(0)` (L88, L90), which removes items from the list the caller passed in.
+  - Python functions are generally expected not to change their arguments unless they say so, and the docstring ("Reconstruct 8x8 matrix from flat zigzag-ordered list") does not say so.
+  - In `exercise5.py`, `zigzagged` is silently empty after L30.
+- **(B) Wrong test:**
+  - "Must not change its input" is a design expectation chosen by the AI, not a requirement of the assignment or of JPEG.
+  - The student's code already handles this where it matters: `exercise8.py` L31 passes a fresh `list(...)` every time. That suggests the behaviour is known or harmless in practice.
+  - The returned matrix is correct; that is checked by the passing `test_inverse_zigzag_undoes_zigzag` and `test_inverse_zigzag_of_known_order`.
+- **(C) Environment:** No influence. This is pure Python list behaviour.
+- **More likely: (A), with low severity.** The side effect is real and not documented, but the output is correct. If the student considers changing the input acceptable, documenting it in the docstring would turn this into (B).
+
+Verdict (student): TODO
+
+#### F3 – `test_color_translator.py::test_inverse_zigzag_terminates_on_wrong_length`
+
+- **Error:** `subprocess.TimeoutExpired: ... timed out after 20 seconds`, then `Failed: inverse_zigzag(65 values) did not return within 20 s`.
+- **(A) Student's code:**
+  - The `while len(zigzag) != 0` loop (L82) only removes values while `diagonal_num` ≤ 14. An 8×8 matrix has diagonals 0–14.
+  - With 65 values, one value is left after diagonal 14. No later diagonal matches any `(i, j)`, so the list never empties and the loop never ends.
+  - The same behaviour was seen during the review, with a 2 s thread timeout.
+- **(B) Wrong test:**
+  - The method is only meant for 64 values, and every caller in the repo passes exactly 64. A 65-element input is a misuse.
+  - The test accepts any outcome except hanging, whether a result or any exception, so its expectation is minimal.
+  - The 20 s timeout is not too tight: starting Python, importing the module and running `inverse_zigzag` on 64 values in a subprocess took 0.12 s on this machine.
+- **(C) Environment:** A very slow or overloaded machine could in theory need more than 20 s just to start Python. Measured: 0.12 s, so this is ruled out here.
+- **More likely: (A).** Hanging forever on bad input is a defect, even though correct inputs never trigger it. The fix is to check the input length, or to stop after the last diagonal.
+
+Verdict (student): TODO
+
+#### F4 – `test_color_translator.py::test_rle_decode_of_encode_is_identity[empty]`
+
+- **Error:** `IndexError: list index out of range` at `first_seminar.py:107` (`rle.append(zigzag[-1])`).
+- **(A) Student's code:**
+  - The loop is skipped for an empty input, but L107 still reads the last element, which does not exist.
+  - The other six RLE round-trip edge cases pass: single value, all zeros, trailing zeros, no repeats, one long run, negative/float values. Empty input is the only one that crashes.
+  - Empty input was explicitly listed as an edge case to check in prompt 2.
+- **(B) Wrong test:**
+  - In the JPEG pipeline, RLE always gets exactly 64 coefficients, so empty input never happens in the exercises.
+  - The expected value `decode(encode([])) == []` is the obvious one, so the expected value is not in question. Only whether this case is in scope is.
+- **(C) Environment:** None; a pure Python index error.
+- **More likely: (A).** It is a real crash on a valid, if unusual, input of a general-purpose function, and the expected result is not ambiguous. It has no effect on the exercise results.
+
+Verdict (student): TODO
+
+#### F5 – `test_dct_quantization.py::test_quantization_rejects_quality_outside_1_to_100[-5]`, `[101]`, `[150]` (3 cases, same test)
+
+- **Error:** `Failed: DID NOT RAISE any of (ValueError, ZeroDivisionError)` for Q = −5, 101 and 150. The 4th case, Q = 0, passes only because the test accepts the current `ZeroDivisionError` as a rejection.
+- **(A) Student's code:**
+  - `quantization` does not check the quality factor.
+  - Q = −5 gives S = 5000/−5 = −1000. The scaled table is negative, and clipping turns it into all 1s, so **Q = −5 behaves like Q = 100, the best quality**. That is the opposite end of the scale from what a very low Q suggests.
+  - Q = 101 and Q = 150 give S < 0, so the table is also clipped to 1s and they behave like Q = 100.
+  - No error is raised in any of these cases.
+- **(B) Wrong test:**
+  - The test assumes invalid Q must **raise an error**, and that is a specification the AI chose.
+  - The IJG libjpeg reference (`jpeg_quality_scaling` in `jcparam.c`) does not raise an error. It **clamps**: Q ≤ 0 → 1, Q > 100 → 100.
+  - Under that convention, the student's behaviour for **101 and 150** (acting like Q = 100) is exactly the reference behaviour, and the test is wrong for those two cases.
+  - For **−5**, libjpeg would act like Q = 1 (worst quality), while the code acts like Q = 100. Even under clamping, the student's result is wrong for this case.
+- **(C) Environment:** None.
+- **More likely:**
+  - **Q = 101 and Q = 150: (B).** The test demands an error, while the standard reference silently clamps to 100, which is what the code already does in effect.
+  - **Q = −5: (A).** Under either convention (raise or clamp), the result should not be best quality.
+  - A better test would check behaviour: Q > 100 acts like Q = 100, and Q < 1 acts like Q = 1 or raises.
+
+Verdict (student): TODO
+
+#### F6 – `test_huffman.py::test_single_symbol_gets_a_non_empty_code`
+
+- **Error:** `AssertionError: assert 0 >= 1` where `0 = len('')`. For one symbol the code is the empty string.
+- **(A) Student's code:**
+  - With a single symbol, `build_huffman_tree` returns a leaf as the root, and `generate_huffman_codes` gives it `code=""` (L206, L211–212).
+  - Encoding n copies of that symbol produces an empty bitstream, so the decoder cannot tell how many symbols there were.
+  - This is a realistic case for a uniform 8×8 block after quantization. In actual JPEG, a symbol always gets a code of at least 1 bit.
+- **(B) Wrong test:**
+  - The code is taken from the cited GeeksforGeeks implementation (comment at L179), which has the same behaviour. The student used the source as given.
+  - In the repo, Huffman is only used in `exercise7.py`, with a 7-symbol sequence, and `MiniJPEG` does not use Huffman at all. So no exercise result is affected.
+  - The test demands one specific fix, a code of at least 1 bit. Another design, sending the symbol count separately, would also make the empty code decodable.
+- **(C) Environment:** None.
+- **More likely: (A).** The code really cannot encode a one-symbol input in a decodable way, and that input is realistic. The impact on the submitted exercises is nil, and the bug comes from the cited source, not from the student's own logic.
+
+Verdict (student): TODO
+
+### 6.3 Summary of the AI's assessment
+
+| Failure | Test | AI's more likely hypothesis | Related suggestion |
+|---|---|---|---|
+| F1 | `test_resize_works_with_spaces_in_path` | A (input path not quoted) | S17 |
+| F2 | `test_inverse_zigzag_does_not_modify_its_input` | A, low severity (B if documented) | S1 |
+| F3 | `test_inverse_zigzag_terminates_on_wrong_length` | A | S1 |
+| F4 | `test_rle_decode_of_encode_is_identity[empty]` | A (no effect on exercises) | S2 |
+| F5 | `test_quantization_rejects_quality_outside_1_to_100[-5]` | A | S5 |
+| F5 | `test_quantization_rejects_quality_outside_1_to_100[101]`, `[150]` | **B** (libjpeg clamps; test over-specifies) | S5 |
+| F6 | `test_single_symbol_gets_a_non_empty_code` | A (comes from the cited source, no effect on exercises) | S11 |
+
+No failure was attributed to the environment (C).
 
 ## 7. Changes applied (commit list)
 
