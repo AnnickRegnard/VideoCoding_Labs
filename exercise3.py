@@ -13,20 +13,22 @@ and only to U and V in another, to see which loss is more noticeable.
 """
 
 import os
+from pathlib import Path
 from humanize import naturalsize
 from first_seminar import ColorTranslator
 import numpy as np
 from PIL import Image, ImageFilter
 from matplotlib import pyplot as plt
 
+# Paths relative to this file, so the script works from any working directory
+IMAGES = Path(__file__).resolve().parent / "images"
+
 
 if __name__ == "__main__":
-    path = 'images/'
-
-    size411 = os.stat(path + 'amazonas_411.yuv').st_size
-    size420 = os.stat(path + 'amazonas_420.yuv').st_size
-    size422 = os.stat(path + 'amazonas_422.yuv').st_size
-    size444 = os.stat(path + 'amazonas_444.yuv').st_size
+    size411 = os.stat(IMAGES / 'amazonas_411.yuv').st_size
+    size420 = os.stat(IMAGES / 'amazonas_420.yuv').st_size
+    size422 = os.stat(IMAGES / 'amazonas_422.yuv').st_size
+    size444 = os.stat(IMAGES / 'amazonas_444.yuv').st_size
 
     print("size of 4:4:4 is "+ naturalsize(size444))
     print("size of 4:2:2 is "+ naturalsize(size422))
@@ -34,7 +36,7 @@ if __name__ == "__main__":
     print("size of 4:1:1 is "+ naturalsize(size411))
 
 
-    img = np.asarray(Image.open(path+"amazonas.jpg").convert("RGB"))
+    img = np.asarray(Image.open(IMAGES / "amazonas.jpg").convert("RGB"))
 
     yuv = ColorTranslator(img).rgb_to_yuv()
     c1 = yuv.copy()

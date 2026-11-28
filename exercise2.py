@@ -5,15 +5,18 @@ YUV channels and the reconstructed image, and checks whether the
 round trip returns exactly the original values or not.
 """
 
+from pathlib import Path
 import numpy as np
 from PIL import Image
 from matplotlib import pyplot as plt
 from first_seminar import ColorTranslator
 
+# Paths relative to this file, so the script works from any working directory
+IMAGES = Path(__file__).resolve().parent / "images"
+
 
 if __name__ == "__main__":
-    path = 'images/'
-    img = np.asarray(Image.open(path+"amazonas.jpg").convert("RGB"))
+    img = np.asarray(Image.open(IMAGES / "amazonas.jpg").convert("RGB"))
 
     c1 = ColorTranslator(img)
     yuv = c1.rgb_to_yuv()

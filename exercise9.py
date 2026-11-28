@@ -1,9 +1,13 @@
 import os
 import subprocess
+from pathlib import Path
 import numpy as np
 import pywt
 from PIL import Image
 from matplotlib import pyplot as plt
+
+# Paths relative to this file, so the script works from any working directory
+IMAGES = Path(__file__).resolve().parent / "images"
 
 
 class DWT:
@@ -32,9 +36,9 @@ def ffmpeg_metric(metric, compressed, original):
 
 if __name__ == "__main__":
     # Grayscale image cropped to even size
-    img = np.asarray(Image.open("images/amazonas.jpg").convert("L"))
+    img = np.asarray(Image.open(IMAGES / "amazonas.jpg").convert("L"))
     img = img[:img.shape[0] - img.shape[0] % 2, :img.shape[1] - img.shape[1] % 2]
-    original = "images/amazonas_gray.png"
+    original = IMAGES / "amazonas_gray.png"
     Image.fromarray(img).save(original)
 
 
@@ -65,8 +69,8 @@ if __name__ == "__main__":
     JPEG vs JPEG2000 at the same file size
     '''
 
-    jpg = "images/battle.jpg"
-    j2k = "images/battle.jp2"
+    jpg = IMAGES / "battle.jpg"
+    j2k = IMAGES / "battle.jp2"
 
     subprocess.run(f"ffmpeg -y -loglevel error -i {original} -q:v 31 -update 1 {jpg}", shell=True)
 
