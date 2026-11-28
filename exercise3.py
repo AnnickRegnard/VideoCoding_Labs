@@ -1,11 +1,12 @@
 """
 Test for Exercise 3:
 
-1. Saves the amazonas image in 4:4:4, 4:2:2, 4:2:0 and 4:1:1 with the commands...
-ffmpeg -y -i images/amazonas.jpg -pix_fmt yuv444p images/amazonas_444.yuv
-ffmpeg -y -i images/amazonas.jpg -pix_fmt yuv422p images/amazonas_422.yuv
-ffmpeg -y -i images/amazonas.jpg -pix_fmt yuv420p images/amazonas_420.yuv
-ffmpeg -y -i images/amazonas.jpg -pix_fmt yuv411p images/amazonas_411.yuv
+1. Saves the amazonas image in 4:4:4, 4:2:2, 4:2:0 and 4:1:1 with the commands
+(run by this script; the .yuv files are written to output/)...
+ffmpeg -y -i images/amazonas.jpg -pix_fmt yuv444p output/amazonas_444.yuv
+ffmpeg -y -i images/amazonas.jpg -pix_fmt yuv422p output/amazonas_422.yuv
+ffmpeg -y -i images/amazonas.jpg -pix_fmt yuv420p output/amazonas_420.yuv
+ffmpeg -y -i images/amazonas.jpg -pix_fmt yuv411p output/amazonas_411.yuv
 Then compares their sizes.
 
 2. Converts the amazonas image to YUV. Applies a Gaussian blur only to Y in one copy, 
@@ -13,22 +14,34 @@ and only to U and V in another, to see which loss is more noticeable.
 """
 
 import os
+import subprocess
 from pathlib import Path
 from humanize import naturalsize
-from first_seminar import ColorTranslator
+from first_seminar import ColorTranslator, require_ffmpeg
 import numpy as np
 from PIL import Image, ImageFilter
 from matplotlib import pyplot as plt
 
 # Paths relative to this file, so the script works from any working directory
 IMAGES = Path(__file__).resolve().parent / "images"
+# Generated (regenerable) files go here; the folder is git-ignored
+OUTPUT = Path(__file__).resolve().parent / "output"
 
 
 if __name__ == "__main__":
-    size411 = os.stat(IMAGES / 'amazonas_411.yuv').st_size
-    size420 = os.stat(IMAGES / 'amazonas_420.yuv').st_size
-    size422 = os.stat(IMAGES / 'amazonas_422.yuv').st_size
-    size444 = os.stat(IMAGES / 'amazonas_444.yuv').st_size
+    # 1. Generate the raw YUV files (not stored in the repo: ~28 MB in total)
+    require_ffmpeg()
+    OUTPUT.mkdir(exist_ok=True)
+    for fmt in ["444", "422", "420", "411"]:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error",
+                        "-i", str(IMAGES / "amazonas.jpg"),
+                        "-pix_fmt", f"yuv{fmt}p",
+                        str(OUTPUT / f"amazonas_{fmt}.yuv")], check=True)
+
+    size411 = os.stat(OUTPUT / 'amazonas_411.yuv').st_size
+    size420 = os.stat(OUTPUT / 'amazonas_420.yuv').st_size
+    size422 = os.stat(OUTPUT / 'amazonas_422.yuv').st_size
+    size444 = os.stat(OUTPUT / 'amazonas_444.yuv').st_size
 
     print("size of 4:4:4 is "+ naturalsize(size444))
     print("size of 4:2:2 is "+ naturalsize(size422))
