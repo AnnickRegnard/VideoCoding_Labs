@@ -90,6 +90,8 @@ class ColorTranslator:
 
     def RLE(self, zigzag):
         """Run-length encode a flat list: [val, count, val, count, ...]."""
+        if len(zigzag) == 0:
+            return []
         rle = []
         count = 1
         for i in range(1, len(zigzag)):
