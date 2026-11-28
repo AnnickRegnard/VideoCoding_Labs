@@ -1,7 +1,7 @@
 import numpy as np
 import subprocess
 import heapq
-import scipy
+import scipy.fft
 
 
 # Standard JPEG luminance quantization table (QY)
