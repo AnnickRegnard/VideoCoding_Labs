@@ -90,6 +90,12 @@ class ColorTranslator:
 
     def RLE(self, zigzag):
         """Run-length encode a flat list: [val, count, val, count, ...]."""
+        # Note: this is a generic RLE of a series of values. Real baseline
+        # JPEG codes the AC coefficients differently: as (zero-run, value)
+        # pairs, i.e. how many zeros come before each non-zero value, plus an
+        # End-Of-Block (EOB) symbol once the rest of the block is all zeros
+        # (the DC coefficient is coded separately, as a difference from the
+        # previous block).
         if len(zigzag) == 0:
             return []
         rle = []
