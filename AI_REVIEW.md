@@ -305,7 +305,70 @@ These were verified and need no change. They are listed so the suggestions below
 
 ## 5. Unit tests
 
-_Pending._
+> The tests were written by the AI (prompt 3). No source file was changed to make them pass.
+
+### 5.1 Layout
+
+```
+tests/
+├── conftest.py                 # adds repo root to sys.path, sets MPLBACKEND=Agg
+├── test_color_translator.py    # class ColorTranslator
+├── test_dct_quantization.py    # class DCTQuantization
+├── test_huffman.py             # class Node + build_huffman_tree, generate_huffman_codes
+├── test_dwt.py                 # class DWT + ffmpeg_metric (exercise9.py)
+└── test_minijpeg.py            # MiniJPEG, psnr (exercise8.py has no class)
+```
+
+There is one test file per class: `ColorTranslator`, `DCTQuantization`, `Node`, `DWT`. Module-level functions are tested in the file of the class they belong with. `exercise8.py` has no class, so its two functions have their own file. `exercise2.py`–`exercise7.py` define no classes or functions; they are scripts without a `__main__` guard (see S22). Their logic is covered through the `first_seminar.py` tests.
+
+Expected values come from independent references wherever possible, not from running the implementation:
+- the BT.601 definition with full-precision constants
+- the ITU-T T.81 zigzag table
+- the published DC (−415.38) and Q=50 quantized matrix of the standard 8×8 example block (Wallace 1991)
+- the CLRS Huffman example (optimal cost 224)
+- closed-form PSNR values
+
+Every numeric tolerance has a comment in the code explaining why that value was chosen. FFmpeg tests are marked `@pytest.mark.skipif(shutil.which("ffmpeg") is None, ...)` and only use tiny images generated in `tmp_path`. No image files are added to the repo.
+
+### 5.2 What is covered
+
+| Test file | Class / method | What is checked |
+|---|---|---|
+| `test_color_translator.py` | `ColorTranslator.rgb_to_yuv` | White → (235,128,128), black → (16,128,128), grey 128 → (126,128,128). Primaries, secondaries and two arbitrary colours match the BT.601 definition within ±1. Output is uint8, keeps the input shape and stays in the studio range (Y 16–235, U/V 16–240). |
+| | `ColorTranslator.yuv_to_rgb` | (235,128,128) → white and (16,128,128) → black. Out-of-gamut YUV is clipped to 0/255 instead of wrapping around in uint8. |
+| | `rgb_to_yuv` + `yuv_to_rgb` | Round trip on 4096 random pixels plus the 8 RGB-cube corners: max error ≤ 2, mean < 1 (bound derived in the code comment). |
+| | `ColorTranslator.resize` *(FFmpeg)* | Output file exists and its size is input / scale (64×48, scale 4 → 16×12). Works when the folder and file name contain spaces. |
+| | `ColorTranslator.zigzag` | The 0..63 matrix gives exactly the T.81 zigzag order. The output is a permutation of the 64 inputs. |
+| | `ColorTranslator.inverse_zigzag` | The T.81 order maps back to the 0..63 matrix. `inverse_zigzag(zigzag(M)) == M` for 5 random matrices. The input list is not modified. The call returns or raises, instead of hanging, for a 65-element list (run in a subprocess with a 20 s timeout). |
+| | `ColorTranslator.RLE` / `RLE_decoder` | `decode(encode(x)) == x` for: empty, single value, 64 zeros, a block with trailing zeros, no repeats, one long run, negative/float values, and the zigzag output of a numpy block. Known output `[1,1,1,6,6,4] → [1,3,6,2,4,1]`. 64 zeros → `[0, 64]`. Counts sum to the input length, and no two consecutive runs have the same value. |
+| | `ColorTranslator.RLE_frequencies` | Frequencies equal the symbol counts of the original sequence and sum to its length. |
+| `test_dct_quantization.py` | `DCTQuantization.DCT` | A constant block has only a DC term, equal to 8·(c−128), for c ∈ {0, 100, 128, 200, 255}. Each DCT basis image (5 frequencies) gives a single coefficient equal to its amplitude. Energy is preserved (Parseval, i.e. orthonormal). uint8 input does not overflow in the −128 shift. The example block has the published DC of −415.38. |
+| | `DCTQuantization.inv_DCT` | All-zero coefficients → flat 128 block. `IDCT(DCT(B)) ≈ B` for 5 random blocks. |
+| | `DCTQuantization.quantization` | Example block at Q=50 = published quantized matrix. Q=50 uses the standard table unscaled. Q=100 is plain rounding (table = 1). Q=1 divides by 255. Lowering Q never decreases the number of zeros, overall or among high frequencies (u+v ≥ 8). All high frequencies of the example block are zero at Q=50. Q ∈ {0, −5, 101, 150} must raise an error. |
+| | `DCTQuantization.dequantize` | Equals levels × scaled table for Q ∈ {1, 10, 50, 90, 100}. `|dequantize(quantize(d)) − d| ≤ step/2`. |
+| `test_huffman.py` | `Node` | Fields are stored and there are no children initially. `<` compares by frequency only. |
+| | `build_huffman_tree` | Root frequency = total. The tree is a full binary tree with each internal frequency = sum of its children. The leaves are exactly the input symbols and frequencies. |
+| | `generate_huffman_codes` | Codes are non-empty, binary and prefix-free. Total cost = 224 on the CLRS example (optimal). More frequent symbols never get longer codes. Encode → decode returns the sequence. Two calls do not share state. A single symbol gets a non-empty code. |
+| `test_dwt.py` | `DWT.encode` | 4 subbands of half size. Constant image with Haar → LL = 2c, details = 0. Energy is preserved (Haar is orthonormal). |
+| | `DWT.decode` | `decode(encode(x)) == x` exactly, for haar/db2/db4 on 16×16 and 64×40. Output is uint8 and clipped to [0, 255]. |
+| | `ffmpeg_metric` *(FFmpeg)* | Identical images → PSNR = inf, SSIM = 1. PSNR of a noisy image matches the PSNR formula within 0.01 dB. SSIM < 0.5 for two unrelated images. |
+| `test_minijpeg.py` | `psnr` | Identical images → inf. MSE = 1 → 20·log10(255) = 48.13 dB. uint8 inputs 0 vs 255 → 0 dB (no wrap-around), in both argument orders. |
+| | `MiniJPEG` | Output shape and dtype, size is a positive int. Flat images are reconstructed exactly with known size: value 128 → 1 RLE pair per block, value 200 → 2. Lower Q gives a smaller size and a lower PSNR (90 > 50 > 10). Q=100 on noise gives > 50 dB (≈ 55.9 dB expected in theory). Q=90 on a smooth image gives > 35 dB. |
+
+Tests linked to review suggestions: resize with spaces → S17; `inverse_zigzag` not modifying its input / wrong length → S1; RLE empty input → S2; quality outside 1–100 → S5; Huffman single symbol → S11. The test for Q=0 accepts the current `ZeroDivisionError` as a valid rejection.
+
+### 5.3 How to run
+
+From the repository root:
+
+```bash
+pip install -r requirements.txt      # pytest was added to requirements.txt
+python -m pytest tests -v
+```
+
+On Windows with the project venv: `venv\Scripts\python.exe -m pytest tests -v`. The tests that need FFmpeg are skipped automatically, and reported as "skipped", when `ffmpeg` is not on the `PATH`.
+
+Environment used when the tests were written: Python 3.15.2, pytest 9.2.0, numpy 2.5.5, scipy 1.18.1, Pillow 13.0.0, PyWavelets 1.10.0, FFmpeg 9.0.2. Full run time is about 20 s.
 
 ## 6. Test results and failures: whose fault?
 

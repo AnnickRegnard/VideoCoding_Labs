@@ -4,3 +4,5 @@ pillow
 matplotlib
 humanize
 PyWavelets
+# test dependencies
+pytest
