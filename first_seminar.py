@@ -73,25 +73,20 @@ class ColorTranslator:
         return result
 
     def inverse_zigzag(self, zigzag):
-        """Reconstruct 8x8 matrix from flat zigzag-ordered list."""
-        matrix = np.zeros((8,8))
-        # keep track of what diagonal we are on and in what direction we are going
-        direction = 1 # 0 is going down a diagonal and 1 is up a diagonal
-        diagonal_num = 0
-        
-        while len(zigzag) != 0: # while the zigzag array is not empty
-            # fill the matrix values of the current diagonal
-            for i in range(8):
-                for j in range(8):
-                    if i+j == diagonal_num: # if the diagonal corresponds to the one we are currently on
-                        if direction == 0: # downwards
-                            matrix[i][j] = zigzag.pop(0) # fill from the top of the diagonal
-                        elif direction == 1: # upwards
-                            matrix[j][i] = zigzag.pop(0) # start filling from the bottom of the diagonal
+        """Reconstruct 8x8 matrix from flat zigzag-ordered list (64 values).
 
-            diagonal_num += 1 # move to the next diagonal
-            direction = 1 - direction # change directions
-        return matrix
+        The input is not modified. Raises ValueError if it does not have
+        exactly 64 values.
+        """
+        values = np.asarray(zigzag, dtype=float).ravel()
+        if values.size != 64:
+            raise ValueError(f"expected 64 values, got {values.size}")
+        # order[k] = row-major index of the k-th zigzag position, obtained by
+        # zigzag-scanning a matrix that holds its own indices 0..63
+        order = np.array(self.zigzag(np.arange(64).reshape(8, 8)))
+        matrix = np.zeros(64)
+        matrix[order] = values
+        return matrix.reshape(8, 8)
 
     def RLE(self, zigzag):
         """Run-length encode a flat list: [val, count, val, count, ...]."""
