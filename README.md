@@ -34,21 +34,3 @@ the `libopenjpeg` JPEG 2000 encoder needed by Exercise 9) on Windows 11.
 
 The shared classes are in `first_seminar.py`. Unit tests: `python -m pytest -v`
 (tests that need FFmpeg are skipped if it is not installed).
-
-# Screenshots
-
-## 1. Install FFmpeg
-
-ffmpeg -version:
-
-![alt text](images/image-2.png)
-
-ffmpeg -codecs:
-
-![alt text](images/image-1.png)
-
-## 9. DWT: JPEG vs JPEG2000 battle
-
-Comparison of artifacts:
-
-![alt text](images/image.png)
