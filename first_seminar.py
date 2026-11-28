@@ -202,8 +202,13 @@ class Node:
         return self.frequency < other.frequency
 
 def build_huffman_tree(chars, freq):
-    """Build Huffman tree from symbols and frequencies using min-heap."""
+    """Build Huffman tree from symbols and frequencies using min-heap.
+
+    Raises ValueError if there are no symbols.
+    """
     pq = [Node(c, f) for c, f in zip(chars, freq)]
+    if not pq:
+        raise ValueError("cannot build a Huffman tree without symbols")
     heapq.heapify(pq)
 
     while len(pq) > 1:
@@ -220,6 +225,12 @@ def generate_huffman_codes(node, code="", huffman_codes=None):
     """Traverse Huffman tree to generate prefix-free codes for each symbol."""
     if huffman_codes is None:
         huffman_codes = {}
+    # A tree with a single symbol is just a leaf: give it the code '0',
+    # otherwise its code would be '' and the bitstream could not be decoded.
+    if node is not None and code == "" and node.left is None \
+            and node.right is None:
+        huffman_codes[node.symbol] = "0"
+        return huffman_codes
     if node is not None:
         if node.symbol is not None:
             huffman_codes[node.symbol] = code
