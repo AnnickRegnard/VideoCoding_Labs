@@ -57,6 +57,6 @@ if __name__ == "__main__":
     # result -> False
 
     # Round-trip RGB -> YUV -> RGB isn't returning the same values due to:
-    # - Rounded BT.601 coefficients (3 decimals)
     # - Integer clipping to uint8 [0, 255]
+    # - Rounded BT.601 coefficients (3 decimals)
     # - Floating-point precision limits
