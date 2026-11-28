@@ -10,7 +10,6 @@ Hay que acordarse de añadir comentarios y responder las preguntas al final.
 TO DO:
 - 3 -> responder pregunta
 - 4 -> punto final
-- 10
 '''
 
 QY = np.array([
