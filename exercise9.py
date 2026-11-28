@@ -27,8 +27,9 @@ class DWT:
 
 def ffmpeg_metric(metric, compressed, original):
     """Run the FFmpeg psnr or ssim filter and return its average value."""
-    cmd = f"ffmpeg -i {compressed} -i {original} -lavfi {metric} -f null -"
-    res = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    cmd = ["ffmpeg", "-i", str(compressed), "-i", str(original),
+           "-lavfi", metric, "-f", "null", "-"]
+    res = subprocess.run(cmd, capture_output=True, text=True)
     key = "average:" if metric == "psnr" else "All:"
     for line in res.stderr.splitlines():
         if "Parsed_" + metric in line:
@@ -72,12 +73,14 @@ if __name__ == "__main__":
     jpg = IMAGES / "battle.jpg"
     j2k = IMAGES / "battle.jp2"
 
-    subprocess.run(f"ffmpeg -y -loglevel error -i {original} -q:v 31 -update 1 {jpg}", shell=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(original),
+                    "-q:v", "31", "-update", "1", str(jpg)])
 
     # JPEG2000 compression ratio = raw size / JPEG size, so both files end up similar in size
     ratio = round(img.size / os.path.getsize(jpg))
-    subprocess.run(f"ffmpeg -y -loglevel error -i {original} -c:v libopenjpeg "
-                f"-compression_level {ratio} -update 1 {j2k}", shell=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(original),
+                    "-c:v", "libopenjpeg", "-compression_level", str(ratio),
+                    "-update", "1", str(j2k)])
 
     print("JPEG size:", os.path.getsize(jpg), "bytes")
     print("JPEG2000 size:", os.path.getsize(j2k), "bytes")

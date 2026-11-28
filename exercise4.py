@@ -30,11 +30,9 @@ if __name__ == "__main__":
 
     # 2. Second image with nearest-neighbor via -sws_flags
     alt_out = path / f"image_scaled_by_{scale}_{other_flag}.jpg"
-    cmd = (
-        f'ffmpeg -y -i "{img_path}" -sws_flags {other_flag} '
-        f'-vf "scale=iw/{scale}:ih/{scale}" "{alt_out}"'
-    )
-    subprocess.run(cmd, check=True, shell=True)
+    cmd = ["ffmpeg", "-y", "-i", str(img_path), "-sws_flags", other_flag,
+           "-vf", f"scale=iw/{scale}:ih/{scale}", str(alt_out)]
+    subprocess.run(cmd, check=True)
 
     # 3. Open and display both for comparison
     img_default = Image.open(default_out)

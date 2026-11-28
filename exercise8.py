@@ -75,7 +75,7 @@ if __name__ == "__main__":
     # q = 31 is the hardest compression FFmpeg allows -> hardest b/w version
     for q in [2, 10, 28, 31]:
         out = IMAGES / f"ffmpeg_q{q}.jpg"
-        subprocess.run(f"ffmpeg -y -i {y_png} -q:v {q} {out}", shell=True)
+        subprocess.run(["ffmpeg", "-y", "-i", str(y_png), "-q:v", str(q), str(out)])
         ff = np.asarray(Image.open(out).convert("L"))
         print("FFmpeg q", q, "-> size:", os.path.getsize(out), "bytes, PSNR:", psnr(y, ff))
 

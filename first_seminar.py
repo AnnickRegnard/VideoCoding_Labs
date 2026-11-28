@@ -1,3 +1,4 @@
+import os
 import numpy as np
 import subprocess
 import heapq
@@ -62,8 +63,11 @@ class ColorTranslator:
 
     def resize(self, scale, img_path, exit_path):
         """Downscale image by factor using FFmpeg (bicubic by default)."""
-        cmd = f'ffmpeg -y -i {img_path} -vf "scale=iw/{scale}:ih/{scale}" "{exit_path}/image_scaled_by_{scale}.jpg"'
-        subprocess.run(cmd, check=True, shell=True)
+        out = os.path.join(exit_path, f"image_scaled_by_{scale}.jpg")
+        # Argument list (no shell): paths with spaces stay one argument
+        cmd = ["ffmpeg", "-y", "-i", str(img_path),
+               "-vf", f"scale=iw/{scale}:ih/{scale}", out]
+        subprocess.run(cmd, check=True)
 
     def zigzag(self, matrix):
         """Zigzag scan 8x8 matrix -> list of 64 values (low-to-high frequency order)."""
