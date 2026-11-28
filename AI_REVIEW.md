@@ -50,6 +50,19 @@ Do a thorough code review of the whole repository. Do NOT change any code. Check
 Write the output into section 3 of AI_REVIEW.md as a numbered list of suggestions (S1, S2, ...). For each one give: file and line, severity (bug / risk / style), what you found, why it matters, and the change you propose. Pre-fill the section 4 table with the IDs and suggestions, and put "TODO (student)" in the Accepted/Rejected and Why columns. Commit.
 ```
 
+### Prompt 3
+
+```text
+Write pytest unit tests covering EVERY class and EVERY public method in the repository.
+- Put them in a tests/ folder, one test file per class. Add a conftest.py if needed so the imports work.
+- Prefer tests based on properties and known values over copying my implementation's output. For example: white/black/grey RGB give the expected Y,U,V; the RGB->YUV->RGB round trip stays within a stated tolerance; zigzag of an 8x8 matrix numbered 0..63 matches the known JPEG order; inverse_zigzag(zigzag(M)) == M; the DCT of a constant block has only a DC coefficient; IDCT(DCT(B)) is close to B; lower quality gives more zero high-frequency coefficients; RLE decode(encode(x)) == x, including edge cases; DWT reconstruction is close to the input; PSNR of identical images is inf (or however my code handles it).
+- Tests that need FFmpeg must use @pytest.mark.skipif(shutil.which("ffmpeg") is None, ...), generate tiny test images in tmp_path, and never add image files to the repo.
+- Every tolerance must have a comment explaining why that value was chosen.
+- Do NOT modify the source code to make the tests pass.
+- Add pytest (and any other test dependencies) to requirements.txt.
+Fill in section 5 of AI_REVIEW.md with a table (test file | class/method | what is checked) and the command to run the tests. Commit.
+```
+
 ## 3. Code review (AI output)
 
 > Everything in this section was written by the AI. It describes the code at commit `3038305`. No repository file was changed during the review.
